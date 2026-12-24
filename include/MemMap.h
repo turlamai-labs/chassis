@@ -53,3 +53,23 @@
 #ifdef DET_STOP_SEC_VAR_ZERO_INIT_8
 #undef DET_STOP_SEC_VAR_ZERO_INIT_8
 #endif
+
+/* Transport protocol (CanTp) */
+
+/* Executable code */
+#ifdef TPM_START_SEC_CODE
+#undef TPM_START_SEC_CODE
+#endif
+
+#ifdef TPM_STOP_SEC_CODE
+#undef TPM_STOP_SEC_CODE
+#endif
+
+/* Configuration data */
+#ifdef TPM_START_SEC_CONFIG_DATA
+#undef TPM_START_SEC_CONFIG_DATA
+#endif
+
+#ifdef TPM_STOP_SEC_CONFIG_DATA
+#undef TPM_STOP_SEC_CONFIG_DATA
+#endif

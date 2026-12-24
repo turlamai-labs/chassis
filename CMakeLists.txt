@@ -32,10 +32,19 @@ endif()
 
 add_library(chassis_core STATIC
     src/core/Crc.c
-    src/core/Det.c)
+    src/core/Det.c
+    src/tp/Tpm/Core/s_tpm.c
+    src/tp/Tpm/Core/s_tpm_sm.c
+    src/tp/Tpm/Core/s_tpm_pdu.c
+    src/tp/Tpm/Core/s_tpm_rx.c
+    src/tp/Tpm/Core/s_tpm_para.c
+    src/tp/Tpm/Core/s_tpm_tx.c
+    src/tp/Tpm/Core/s_tpm_txsm.c
+    src/tp/Tpm/Core/s_tpm_verify.c
+    src/tp/Tpm/Port/Tpm_Cfg.c)
 
 target_include_directories(chassis_core PUBLIC include)
-target_include_directories(chassis_core PRIVATE src)
+target_include_directories(chassis_core PRIVATE src src/tp/Tpm src/tp/Tpm/Core src/tp/Tpm/Port)
 
 if(CHASSIS_BUILD_TESTS)
     enable_testing()
