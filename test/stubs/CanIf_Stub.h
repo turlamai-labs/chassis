@@ -11,6 +11,7 @@
 #define TEST_CANIF_STUB_H
 
 #include "Std_Types.h"
+#include "ComStack_Types.h"
 
 /** Frame the CAN interface last accepted. */
 typedef struct
@@ -58,5 +59,9 @@ void CanIf_Stub_Deliver(unsigned int canIfRxPduId, const unsigned char * data, u
  * @param[in] rejected Non-zero to reject.
  */
 void CanIf_Stub_RejectTransmit(int rejected);
+
+/* Lower layer services the transport layer calls; implemented here. */
+Std_ReturnType CanIf_Transmit(PduIdType TxPduId, const PduInfoType * PduInfoPtr);
+Std_ReturnType CanIf_CancelTransmit(PduIdType TxPduId);
 
 #endif /* TEST_CANIF_STUB_H */

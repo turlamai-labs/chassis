@@ -103,4 +103,11 @@ void PduR_Stub_Run(unsigned int milliseconds);
  */
 void PduR_Stub_FailNextConfirmation(int fail);
 
+/* Upper layer services the transport layer calls; implemented here. */
+BufReq_ReturnType PduR_CanTpStartOfReception(PduIdType id, const PduInfoType * info, RetryType result, PduLengthType * availablePtr);
+BufReq_ReturnType PduR_CanTpCopyRxData(PduIdType id, const PduInfoType * info, RetryType * resultPtr);
+void PduR_CanTpRxIndication(PduIdType id, Std_ReturnType result);
+BufReq_ReturnType PduR_CanTpCopyTxData(PduIdType id, const PduInfoType * info, RetryType * resultPtr, PduLengthType * availablePtr);
+void PduR_CanTpTxConfirmation(PduIdType id, Std_ReturnType result);
+
 #endif /* TEST_PDUR_STUB_H */
