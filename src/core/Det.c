@@ -69,15 +69,16 @@ Std_ReturnType Det_ReportError(uint16 ModuleId, uint8 InstanceId, uint8 ApiId, u
 {
     Std_ReturnType result;
 
-    if (DET_DEV_ERROR_DETECT == STD_ON)
-    {
-        Det_store(ModuleId, InstanceId, ApiId, ErrorId);
-        result = E_OK;
-    }
-    else
-    {
-        result = E_NOT_OK;
-    }
+#if (DET_DEV_ERROR_DETECT == STD_ON)
+    Det_store(ModuleId, InstanceId, ApiId, ErrorId);
+    result = E_OK;
+#else
+    (void)ModuleId;
+    (void)InstanceId;
+    (void)ApiId;
+    (void)ErrorId;
+    result = E_NOT_OK;
+#endif
 
     return result;
 }

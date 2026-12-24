@@ -14,6 +14,10 @@
 extern const Test_Entry Test_Entries_Crc[];
 extern const unsigned int Test_EntryCount_Crc;
 
+/** Test list of test_cantp.c. */
+extern const Test_Entry Test_Entries_CanTp[];
+extern const unsigned int Test_EntryCount_CanTp;
+
 /** Test list of test_det.c. */
 extern const Test_Entry Test_Entries_Det[];
 extern const unsigned int Test_EntryCount_Det;
@@ -39,6 +43,7 @@ int main(void)
 {
     run_list(Test_Entries_Crc, Test_EntryCount_Crc);
     run_list(Test_Entries_Det, Test_EntryCount_Det);
+    run_list(Test_Entries_CanTp, Test_EntryCount_CanTp);
 
     return (Test_Summary() == 0) ? 0 : 1;
 }

@@ -39,8 +39,9 @@ typedef uint8 Std_ReturnType;
 #define STD_HIGH                ((boolean)0x01U)
 #define STD_LOW                 ((boolean)0x00U)
 
-#define STD_ON                  ((boolean)0x01U)
-#define STD_OFF                 ((boolean)0x00U)
+/* Configuration switches. No cast: they are compared by the pre-processor. */
+#define STD_ON                  0x01U
+#define STD_OFF                 0x00U
 
 #define E_OK                    ((Std_ReturnType)0x00U)
 #define E_NOT_OK                ((Std_ReturnType)0x01U)
