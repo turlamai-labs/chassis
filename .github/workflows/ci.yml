@@ -35,8 +35,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: Bogdanp/setup-racket@v1
+      - uses: Bogdanp/setup-racket@v1.16
         with:
-          version: 'current'
+          version: 'stable'
       - name: Check file headers and comments
         run: racket tools/check-headers.rkt .
