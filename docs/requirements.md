@@ -28,6 +28,18 @@
 | SRS_PduR_00003 | CAN 接口侧：`PduR_CanIfRxIndication`、`PduR_CanIfTxConfirmation` 把 CAN 接口的接收指示和发送确认按路由转给目的模块 | `request_frame_is_routed_to_transport_layer`、`functional_request_uses_its_own_route`、`indication_without_route_reports_error` |
 | SRS_PduR_00004 | 接收的 N-SDU：`PduR_CanTpStartOfReception`、`PduR_CanTpCopyRxData`、`PduR_CanTpRxIndication` 向 `Dcm` 申请缓冲区、分块拷贝并报告接收结束 | `request_frame_is_routed_to_transport_layer`、`test_cantp.c` 全部接收用例 |
 | SRS_PduR_00005 | 发送的 N-SDU：`PduR_CanTpCopyTxData` 从 `Dcm` 拉取发送数据，`PduR_CanTpTxConfirmation` 向 `Dcm` 报告发送结果 | `answer_of_the_manager_reaches_the_bus`、`test_cantp.c` 全部发送用例 |
+| SRS_Dcm_00001 | `Dcm_Init` 按配置初始化会话（默认会话、安全等级 0）、协议行与缓冲区；未初始化时所有服务报告 `DCM_E_UNINIT` | `service_before_init_reports_uninit` |
+| SRS_Dcm_00002 | 接收：`Dcm_StartOfReception` 为请求提供接收缓冲区，缓冲区占用时返回 `BUFREQ_E_BUSY`；`Dcm_CopyRxData` 拷贝数据，`Dcm_TpRxIndication` 在接收成功后把请求交给服务层处理 | `buffer_busy_during_reception`、`request_is_processed_after_reception` |
+| SRS_Dcm_00003 | 发送：`Dcm_MainFunction` 在 P2 时间内把应答经 `PduR_DcmTransmit` 发出，`Dcm_CopyTxData` 提供数据，`Dcm_TxConfirmation` 释放发送缓冲区；无路由时报告 `DCM_E_TX_FAILED` 并释放缓冲区 | `answer_is_sent_within_p2`、`confirmation_releases_tx_buffer` |
+| SRS_Dcm_00004 | 服务表：请求的 SID 不在表中回 0x11，在表中但当前会话不允许回 0x7F + 0x7E，安全等级不够回 0x7F + 0x33，长度错误回 0x13 | `unknown_service_is_rejected`、`service_in_wrong_session_is_rejected`、`service_without_security_is_rejected`、`wrong_length_is_rejected` |
+| SRS_Dcm_00005 | 0x10 会话控制：切换默认、编程、扩展三种会话，非法子功能回 0x12；切换后安全等级回到 0，P2/P2* 按新会话配置；编程会话切换通知应用回调 | `diagnostic_session_control_switches_sessions` |
+| SRS_Dcm_00006 | 0x11 ECU 复位：非默认会话下经应用回调复位，复位前先发肯定应答；非法子功能回 0x12 | `ecu_reset_calls_callback_after_answer` |
+| SRS_Dcm_00007 | 0x27 安全访问：请求种子、校验密钥，密钥正确后升到配置的安全等级；连续错误计数超过配置次数后锁定（回 0x36），会话切换或复位清除计数 | `security_access_unlocks_level`、`wrong_key_is_rejected` |
+| SRS_Dcm_00008 | 0x22 读数据：按 DID 表查编号，找到后调用读回调；不在表中回 0x31，会话或安全不够回 0x33 | `read_data_by_id_calls_callback`、`unknown_did_is_rejected` |
+| SRS_Dcm_00009 | 0x3E testerPresent：子功能为 0 时应答，为 0x80 时不应答（抑制肯定应答）；保持当前会话 | `tester_present_with_suppressed_answer` |
+| SRS_Dcm_00010 | 0x14 清除 DTC：清除 `Dem` 的 DTC 状态，非法组回 0x31 | `clear_diagnostic_information_calls_dem` |
+| SRS_Dcm_00011 | 应答路由：功能寻址收到的请求只对会话控制和 testerPresent 应答，其余服务不应答；应答走协议行配置的发送 PDU | `functional_request_answers_only_session_control` |
+| SRS_Dcm_00012 | 开发错误按 `DCM_DEV_ERROR_DETECT` 报告：未初始化、无效标识、空指针、配置不符 | `invalid_id_reports_development_error` |
 | SRS_CanTp_00001 | 栈按 ISO 15765-2 提供单帧和多帧的发送与接收，支持标准和扩展寻址 | `test_cantp.c` |
 | SRS_CanTp_00002 | 发送：`CanTp_Transmit` 按长度发出单帧或首帧，首帧之后按接收方的流控帧（块大小、STmin）发送连续帧，每帧都等待 CAN 接口的确认 | `multi_frame_transmission_respects_block_size_and_stmin` |
 | SRS_CanTp_00003 | 接收：首帧到达时向上层申请缓冲区，申请不到时回复 OVFL 并丢弃；缓冲区分块消费，每块结束发 CTS 流控帧 | `multi_frame_reception_sends_flow_control_per_block`、`upper_layer_overflow_answers_with_flow_control_overflow` |
