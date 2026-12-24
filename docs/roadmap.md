@@ -16,7 +16,7 @@
 2. `CanTp`（ISO 15765-2）、`Can` 驱动接口、`CanIf`、`PduR`：均已按标准重新实现并配主机单元测试，`test_cantp.c` 已在真实的 `CanIf`、`PduR` 和主机参考驱动上运行。
 3. `Dcm` 服务端第一批服务：0x10、0x11、0x22、0x27、0x28、0x2E、0x31、0x3E、0x14；`Dcm` 客户端（`Dcm_DiagRequest` 一类的请求接口），供测试、刷写工具和网关转发使用。
 4. `Fls` 驱动接口、`Fee`、`NvM`。
-5. `FBL` 最小刷写流程，CAN 通道。
+5. `FBL` 最小刷写流程，CAN 通道。镜像格式、密钥槽和校验接口按下面“信息安全主线”的安全刷写设计一次到位，本阶段先接明文下载，签名与 CMAC 校验在主线里打开。
 6. `casting` 生成 `Can_Cfg`、`CanIf_Cfg`、`PduR_Cfg`、`CanTp_Cfg`、`Dcm_Cfg`；`tools/joint-build.rkt` 用生成的配置代替 `test/config/` 跑主机测试，两边的宏名和结构必须一致。
 
 验证：Vector 等现有栈的部分功能被逐一替换，每替换一个模块做一次台架回归。
@@ -41,6 +41,18 @@
 3. 按 OPEN Alliance TC8 的用例组织 `EthIf`、`TcpIp` 的主机单元测试。
 4. gPTP 时间同步。
 5. 车载网络管理（以太网）。
+
+## 信息安全主线（贯穿阶段 1～4，与 powertrain 同步）
+
+两仓共做一条从芯片信任根到应用、从刷新到通信的信任链。接口约定先写进两仓的 `docs/architecture.md`，再写代码；每个功能在两仓各有一个 issue 并互相引用。
+
+1. `Crypto`（#3）：算法接口（AES-CMAC、AES-GCM、SHA-256/384、ECDSA/RSA 验签、随机数、密钥槽），引擎绑定芯片安全模块（SHE、HSE、SE），与 powertrain 的 `Crypto` 是同一份约定。最先做，其余各项都依赖它。
+2. FBL 安全启动（#4）：带清单和签名的应用镜像，跳转前校验哈希与签名，校验失败留在 FBL；与 powertrain 的 `SecBoot`（#16）共同构成 Boot ROM → FBL → 应用、Boot ROM → ABL → 应用的验证链。
+3. 安全刷写（#5）：`Dcm` 增加 0x29 身份认证和 0x27 非对称变体，0x34/0x36/0x37 的下载数据按块带 CMAC 或签名，0x31 例程做签名校验和依赖检查，版本计数防回滚；powertrain 的 `Ucm`（#20）经本仓的 `Dcm` 客户端刷写 MCU 时走同一流程。
+4. `SecOC`（#6）：CAN、LIN 的新鲜值管理、发送侧 CMAC 生成、接收侧校验，`PduR`/`Com` 的受保护 PDU 格式，`casting` 的配置表；与 powertrain 的 `SecOC`（#34）对应，网关转发后重新认证。
+5. `IdsM`（#7）：总线异常（bus-off 风暴、异常帧）、诊断滥用（0x27 连续失败、错误种子）和限流，事件格式与 powertrain 的 `IdsM`（#19）相同，反应由项目定义（`Dem` 事件、下线）。
+
+验证：SoC 与 MCU 的镜像都用开发证书签名，篡改镜像后拒绝启动；刷写用开发密钥完成一次签名下载；SecOC 用开发密钥完成一次带 MAC 的收发，篡改后丢弃。
 
 ## 阶段 5：量产打磨
 
