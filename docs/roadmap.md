@@ -13,11 +13,11 @@
 目标：雷达控制器上，通过 CAN 完成一次 UDS 诊断和一次刷写。
 
 1. `Osal` 主机移植和 AM261x 移植接口（任务、中断、临界区）。
-2. `CanTp`（ISO 15765-2，已按标准重新实现并配主机单元测试）→ `Can` 驱动接口 → `CanIf` → `PduR`。
+2. `CanTp`（ISO 15765-2）、`Can` 驱动接口、`CanIf`、`PduR`：均已按标准重新实现并配主机单元测试，`test_cantp.c` 已在真实的 `CanIf`、`PduR` 和主机参考驱动上运行。
 3. `Dcm` 服务端第一批服务：0x10、0x11、0x22、0x27、0x28、0x2E、0x31、0x3E、0x14；`Dcm` 客户端（`Dcm_DiagRequest` 一类的请求接口），供测试、刷写工具和网关转发使用。
 4. `Fls` 驱动接口、`Fee`、`NvM`。
 5. `FBL` 最小刷写流程，CAN 通道。
-6. `casting` 生成 `CanTp_Cfg`，生成的配置以 `test/config/CanTp_Cfg.c` 的样子为准。
+6. `casting` 生成 `Can_Cfg`、`CanIf_Cfg`、`PduR_Cfg`、`CanTp_Cfg`，生成的配置以 `test/config/` 下同名文件的样子为准。
 
 验证：Vector 等现有栈的部分功能被逐一替换，每替换一个模块做一次台架回归。
 
