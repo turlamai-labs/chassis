@@ -8,11 +8,12 @@
 - 分层与目录：`docs/architecture.md`。新模块先确定它属于哪一层。
 - 阶段与顺序：`docs/roadmap.md`。
 - 需求条目：`docs/requirements.md`，代码里的 `@srs` 必须能在这里找到。
-- 配套配置工具：`turlamai/blueprint`（Racket），生成 `<Module>_Cfg.h` 和 `<Module>_Cfg.c`。
+- 配套配置工具：`turlamai/casting`（Racket），生成 `<Module>_Cfg.h` 和 `<Module>_Cfg.c`。
 
 ## 硬性规则
 
-- 任何源码只能依据公开标准（ISO、SAE、AUTOSAR 规范）重新实现。禁止把任何前雇主、芯片厂商、商业 AUTOSAR 供应商的源码复制、改写或“照着重写”进本仓。只允许使用它们的公开文档理解行为和接口。
+- 所有模块只依据公开标准（ISO、SAE、AUTOSAR 规范）重新实现。版权人自己早期的实现（TPM、DSM、FBL、DoIP 等）和任何其他来源的源码（芯片厂商、商业 AUTOSAR 供应商、开源实现）都只做行为对照：遇到边界情况时看它们怎么处理，取最合理的做法，然后按本仓的设计和规范写出新的实现。不复制、不改写、不“照着重写”。
+- 可读性是硬指标，与正确性同级。生成的配置代码和手写代码都要让没接触过本项目的人一眼读懂；规则见 `docs/architecture.md` 的“可读性规则”。
 - 仓库里不出现任何公司的项目名、客户名、内部文档编号和真实的通信矩阵。
 - 注释只用英文；代码文件只含 ASCII 字符。
 - `config/generated/` 是工具输出，不手工编辑，不入库。

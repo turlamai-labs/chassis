@@ -33,4 +33,4 @@ racket tools/check-headers.rkt .
 
 ## 配套仓库
 
-`blueprint`（私有，Racket）是配置工具：读取并校验 ECU 配置，生成本栈使用的 `<Module>_Cfg.h` 和 `<Module>_Cfg.c`。
+`casting`（私有，Racket）是配置工具：读取并校验 ECU 配置，生成本栈使用的 `<Module>_Cfg.h` 和 `<Module>_Cfg.c`。
