@@ -1,0 +1,44 @@
+/**
+ * @file main.c
+ * @module Test
+ * @brief Runner that executes every test list of the host unit tests.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @author ren.ji
+ * @version 0.1.0
+ * @misra Host-only test code. Not subject to MISRA C:2012.
+ */
+
+#include "harness.h"
+
+/** Test list of test_crc.c. */
+extern const Test_Entry Test_Entries_Crc[];
+extern const unsigned int Test_EntryCount_Crc;
+
+/** Test list of test_det.c. */
+extern const Test_Entry Test_Entries_Det[];
+extern const unsigned int Test_EntryCount_Det;
+
+/**
+ * @brief Run every case of one test list.
+ * @param[in] entries The test cases.
+ * @param[in] count Number of test cases.
+ * @return void
+ */
+static void run_list(const Test_Entry * entries, unsigned int count)
+{
+    unsigned int index;
+
+    for (index = 0U; index < count; index++)
+    {
+        (void)printf("- %s\n", entries[index].Name);
+        entries[index].Case();
+    }
+}
+
+int main(void)
+{
+    run_list(Test_Entries_Crc, Test_EntryCount_Crc);
+    run_list(Test_Entries_Det, Test_EntryCount_Det);
+
+    return (Test_Summary() == 0) ? 0 : 1;
+}

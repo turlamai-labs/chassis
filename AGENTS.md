@@ -1,0 +1,42 @@
+# Chassis agent contract
+
+私有仓库。车规基础软件栈（C / CAN、LIN、以太网、诊断、存储、FBL），版权人 Ren Ji (ren.ji)。
+
+## 必读真源
+
+- 编码与注释规范：`docs/coding-standard.md`。每次写代码前读一遍，尤其是文件头、函数注释、命名三章。
+- 分层与目录：`docs/architecture.md`。新模块先确定它属于哪一层。
+- 阶段与顺序：`docs/roadmap.md`。
+- 需求条目：`docs/requirements.md`，代码里的 `@srs` 必须能在这里找到。
+- 配套配置工具：`turlamai/blueprint`（Racket），生成 `<Module>_Cfg.h` 和 `<Module>_Cfg.c`。
+
+## 硬性规则
+
+- 任何源码只能依据公开标准（ISO、SAE、AUTOSAR 规范）重新实现。禁止把任何前雇主、芯片厂商、商业 AUTOSAR 供应商的源码复制、改写或“照着重写”进本仓。只允许使用它们的公开文档理解行为和接口。
+- 仓库里不出现任何公司的项目名、客户名、内部文档编号和真实的通信矩阵。
+- 注释只用英文；代码文件只含 ASCII 字符。
+- `config/generated/` 是工具输出，不手工编辑，不入库。
+- 不提交二进制文件（`.a`、`.lib`、`.obj`、可执行文件、固件镜像）。
+- 开发走分支和 PR，CI 通过后合并到 `main`。
+
+## 验证底线
+
+```bash
+cmake -S . -B build && cmake --build build && ctest --test-dir build
+racket tools/check-headers.rkt .
+```
+
+两项都通过才算完成。新增模块必须同时带上单元测试。
+
+## 常用命令
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+cmake --build build
+./build/test/chassis_test
+racket tools/check-headers.rkt .
+```
+
+## 提交说明
+
+英文，祈使句，首行不超过 72 个字符。主题前缀：`crc:`、`det:`、`can:`、`dcm:`……模块名小写；跨模块用 `core:`、`docs:`、`ci:`、`build:`。

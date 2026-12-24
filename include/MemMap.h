@@ -1,0 +1,55 @@
+/**
+ * @file MemMap.h
+ * @module MemMap
+ * @brief Memory section control for module source files.
+ * @description
+ *   A module source file selects a section by defining the matching START
+ *   macro and including this file, and ends the section by defining the
+ *   matching STOP macro and including this file again. This file has no
+ *   include guard on purpose: every include must take effect.
+ *
+ *   The default mapping below is empty and leaves everything in the
+ *   compiler's default sections, which is what host unit tests need. A
+ *   target port provides its own MemMap.h that defines the same macros
+ *   with the target-specific pragmas. Every macro is undefined after use
+ *   so that a stale START macro cannot leak into the next module.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @author ren.ji
+ * @version 0.1.0
+ * @misra MISRA C:2012 compliant. Deviations: none.
+ */
+
+/* Executable code */
+#ifdef CRC_START_SEC_CODE
+#undef CRC_START_SEC_CODE
+#endif
+
+#ifdef CRC_STOP_SEC_CODE
+#undef CRC_STOP_SEC_CODE
+#endif
+
+#ifdef DET_START_SEC_CODE
+#undef DET_START_SEC_CODE
+#endif
+
+#ifdef DET_STOP_SEC_CODE
+#undef DET_STOP_SEC_CODE
+#endif
+
+/* Constants placed in non-volatile memory */
+#ifdef CRC_START_SEC_CONST
+#undef CRC_START_SEC_CONST
+#endif
+
+#ifdef CRC_STOP_SEC_CONST
+#undef CRC_STOP_SEC_CONST
+#endif
+
+/* Variables initialized to zero */
+#ifdef DET_START_SEC_VAR_ZERO_INIT_8
+#undef DET_START_SEC_VAR_ZERO_INIT_8
+#endif
+
+#ifdef DET_STOP_SEC_VAR_ZERO_INIT_8
+#undef DET_STOP_SEC_VAR_ZERO_INIT_8
+#endif

@@ -1,0 +1,26 @@
+# Build output
+/build/
+/out/
+/generated/
+*.o
+*.a
+*.obj
+*.lib
+*.map
+*.elf
+*.bin
+*.hex
+*.s19
+*.pem
+*.key
+
+# Generated configuration is produced by the blueprint tool and never edited
+# by hand. Reference configurations are kept under examples/.
+/config/generated/
+
+# IDE and OS
+/.vscode/
+/.idea/
+/.clangd
+/compile_commands.json
+.DS_Store
