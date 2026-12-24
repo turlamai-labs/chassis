@@ -14,6 +14,14 @@
 extern const Test_Entry Test_Entries_Crc[];
 extern const unsigned int Test_EntryCount_Crc;
 
+/** Test list of test_pdur.c. */
+extern const Test_Entry Test_Entries_PduR[];
+extern const unsigned int Test_EntryCount_PduR;
+
+/** Test list of test_canif.c. */
+extern const Test_Entry Test_Entries_CanIf[];
+extern const unsigned int Test_EntryCount_CanIf;
+
 /** Test list of test_cantp.c. */
 extern const Test_Entry Test_Entries_CanTp[];
 extern const unsigned int Test_EntryCount_CanTp;
@@ -43,6 +51,8 @@ int main(void)
 {
     run_list(Test_Entries_Crc, Test_EntryCount_Crc);
     run_list(Test_Entries_Det, Test_EntryCount_Det);
+    run_list(Test_Entries_PduR, Test_EntryCount_PduR);
+    run_list(Test_Entries_CanIf, Test_EntryCount_CanIf);
     run_list(Test_Entries_CanTp, Test_EntryCount_CanTp);
 
     return (Test_Summary() == 0) ? 0 : 1;

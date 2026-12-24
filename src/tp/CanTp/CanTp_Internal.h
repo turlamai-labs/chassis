@@ -36,7 +36,6 @@ extern void PduR_CanTpTxConfirmation(PduIdType id, Std_ReturnType result);
 
 /* Lower layer services (CanIf). */
 extern Std_ReturnType CanIf_Transmit(PduIdType TxPduId, const PduInfoType * PduInfoPtr);
-extern Std_ReturnType CanIf_CancelTransmit(PduIdType TxPduId);
 
 /* Maximum data length of a single frame in bytes, from the configuration:
  * CANTP_MAX_NPDU_LENGTH, 8 for classic CAN, up to 64 for CAN FD. */
