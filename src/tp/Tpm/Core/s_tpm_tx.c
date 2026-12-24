@@ -3,8 +3,7 @@
  * @module Tpm
  * @brief collect data to fill in TPM tx frame and FC handout *
  * @description
- *   Part of the transport layer. Ported from the VENES transport layer
- *   (original version v1.00.07) and now maintained in the chassis stack.
+ *   Implementation of the ISO 15765-2 transport protocol on CAN.
  * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
  * @author ren.ji
  * @version 0.1.0
