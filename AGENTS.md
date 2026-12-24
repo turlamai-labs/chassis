@@ -8,7 +8,7 @@
 - 分层与目录：`docs/architecture.md`。新模块先确定它属于哪一层。
 - 阶段与顺序：`docs/roadmap.md`。
 - 需求条目：`docs/requirements.md`，代码里的 `@srs` 必须能在这里找到。
-- 配套配置工具：`turlamai/blueprint`（Racket），生成 `<Module>_Cfg.h` 和 `<Module>_Cfg.c`。
+- 配套配置工具：`turlamai/casting`（Racket），生成 `<Module>_Cfg.h` 和 `<Module>_Cfg.c`。
 
 ## 硬性规则
 

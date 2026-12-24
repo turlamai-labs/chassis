@@ -2,7 +2,7 @@
 
 ## 定位
 
-Chassis 是一套手写的车规基础软件栈，覆盖 CAN、LIN、以太网三条总线上的通信、诊断、存储和程序更新。它不做 AUTOSAR 的 RTE 和 BSW 调度配置，也不依赖任何商业 AUTOSAR 工具：模块按 AUTOSAR 的分层和命名组织，接口保持兼容，项目通过配置工具 `blueprint` 生成配置代码后直接编译。
+Chassis 是一套手写的车规基础软件栈，覆盖 CAN、LIN、以太网三条总线上的通信、诊断、存储和程序更新。它不做 AUTOSAR 的 RTE 和 BSW 调度配置，也不依赖任何商业 AUTOSAR 工具：模块按 AUTOSAR 的分层和命名组织，接口保持兼容，项目通过配置工具 `casting` 生成配置代码后直接编译。
 
 好处是替换 Vector 等商业栈时，应用层和诊断需求不用改；代价是放弃了 AUTOSAR 工具链生态，换来的是源码完整、可裁剪、可审计。
 
@@ -57,7 +57,7 @@ FBL 是独立的应用，复用本仓的 Can、CanIf、PduR、CanTp、Fls、Crc�
 
 ## 配置工具
 
-`blueprint` 读取一份文本形式的 ECU 配置，校验后生成每个模块的 `<Module>_Cfg.h` 和 `<Module>_Cfg.c`。配置的参数名、类型和取值范围由本仓各模块头文件中的说明约定，`blueprint` 的模式定义与之对应。两个仓库版本对应关系记录在各自的 CHANGELOG 里。
+`casting` 读取一份文本形式的 ECU 配置，校验后生成每个模块的 `<Module>_Cfg.h` 和 `<Module>_Cfg.c`。配置的参数名、类型和取值范围由本仓各模块头文件中的说明约定，`casting` 的模式定义与之对应。两个仓库版本对应关系记录在各自的 CHANGELOG 里。
 
 ## 验证平台
 

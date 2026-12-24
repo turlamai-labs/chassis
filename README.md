@@ -33,4 +33,4 @@ racket tools/check-headers.rkt .
 
 ## Related repository
 
-`blueprint` (private, Racket) is the configuration tool that validates an ECU configuration and generates the `<Module>_Cfg.h` and `<Module>_Cfg.c` files consumed by this stack.
+`casting` (private, Racket) is the configuration tool that validates an ECU configuration and generates the `<Module>_Cfg.h` and `<Module>_Cfg.c` files consumed by this stack.

@@ -5,7 +5,7 @@
  * @description
  *   Configuration of the transport layer for one ECU: channel parameters,
  *   frame buffers, input and output frames, the channel states and the
- *   channel list. This file is written by the configuration tool (blueprint)
+ *   channel list. This file is written by the configuration tool (casting)
  *   and is the only part of the module an integration changes by hand while
  *   no tool is available.
  * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.

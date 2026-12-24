@@ -4,7 +4,7 @@
  * @brief Configuration declarations of the transport layer.
  * @description
  *   Pre-processor configuration of the transport layer for one ECU. Together
- *   with Tpm_Cfg.c it is written by the configuration tool (blueprint) and
+ *   with Tpm_Cfg.c it is written by the configuration tool (casting) and
  *   is the only part of the module an integration changes by hand while no
  *   tool is available.
  * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
