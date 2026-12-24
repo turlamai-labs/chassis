@@ -73,3 +73,23 @@
 #ifdef TPM_STOP_SEC_CONFIG_DATA
 #undef TPM_STOP_SEC_CONFIG_DATA
 #endif
+
+/* Transport protocol (CanTp) */
+
+/* Executable code */
+#ifdef CANTP_START_SEC_CODE
+#undef CANTP_START_SEC_CODE
+#endif
+
+#ifdef CANTP_STOP_SEC_CODE
+#undef CANTP_STOP_SEC_CODE
+#endif
+
+/* Configuration data */
+#ifdef CANTP_START_SEC_CONFIG_DATA
+#undef CANTP_START_SEC_CONFIG_DATA
+#endif
+
+#ifdef CANTP_STOP_SEC_CONFIG_DATA
+#undef CANTP_STOP_SEC_CONFIG_DATA
+#endif
