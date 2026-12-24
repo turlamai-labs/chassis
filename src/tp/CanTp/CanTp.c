@@ -231,12 +231,12 @@ static uint8 CanTp_normalizeStmin(uint8 stmin)
 }
 
 /**
- * @brief Look up a receive N-SDU by its CAN interface identifier.
- * @param[in] canIfRxPduId Identifier of the frame in the CAN interface.
+ * @brief Look up a receive N-SDU by its identifier towards the upper layer.
+ * @param[in] rxSduId Identifier of the N-SDU the upper layer uses.
  * @param[out] rxSdu Index of the receive N-SDU. Not NULL_PTR.
  * @return E_OK when found, E_NOT_OK when no N-SDU uses the identifier.
  */
-Std_ReturnType CanTp_findRxSdu(PduIdType canIfRxPduId, PduIdType * rxSdu)
+Std_ReturnType CanTp_findRxSdu(PduIdType rxSduId, PduIdType * rxSdu)
 {
     uint8 count = CanTp_Config->CanTpRxSduCount;
     Std_ReturnType result = E_NOT_OK;
@@ -244,7 +244,7 @@ Std_ReturnType CanTp_findRxSdu(PduIdType canIfRxPduId, PduIdType * rxSdu)
 
     for (index = 0U; (index < count) && (result == E_NOT_OK); index++)
     {
-        if (CanTp_Config->CanTpRxSdus[index].CanIfRxPduId == canIfRxPduId)
+        if (CanTp_Config->CanTpRxSdus[index].CanTpRxSduId == rxSduId)
         {
             *rxSdu = (PduIdType)index;
             result = E_OK;
@@ -254,12 +254,12 @@ Std_ReturnType CanTp_findRxSdu(PduIdType canIfRxPduId, PduIdType * rxSdu)
 }
 
 /**
- * @brief Look up a transmit N-SDU by its CAN interface identifier.
- * @param[in] canIfTxPduId Identifier of the frame in the CAN interface.
+ * @brief Look up a transmit N-SDU by its identifier towards the upper layer.
+ * @param[in] txSduId Identifier of the N-SDU the upper layer uses.
  * @param[out] txSdu Index of the transmit N-SDU. Not NULL_PTR.
  * @return E_OK when found, E_NOT_OK when no N-SDU uses the identifier.
  */
-Std_ReturnType CanTp_findTxSdu(PduIdType canIfTxPduId, PduIdType * txSdu)
+Std_ReturnType CanTp_findTxSdu(PduIdType txSduId, PduIdType * txSdu)
 {
     uint8 count = CanTp_Config->CanTpTxSduCount;
     Std_ReturnType result = E_NOT_OK;
@@ -267,7 +267,7 @@ Std_ReturnType CanTp_findTxSdu(PduIdType canIfTxPduId, PduIdType * txSdu)
 
     for (index = 0U; (index < count) && (result == E_NOT_OK); index++)
     {
-        if (CanTp_Config->CanTpTxSdus[index].CanIfTxPduId == canIfTxPduId)
+        if (CanTp_Config->CanTpTxSdus[index].CanTpTxSduId == txSduId)
         {
             *txSdu = (PduIdType)index;
             result = E_OK;
@@ -645,7 +645,6 @@ Std_ReturnType CanTp_CancelTransmitRequest(PduIdType CanTpTxSduId)
         CANTP_ENTER_EXCLUSIVE_AREA();
         if ((CanTp_isTransmitting(state)) && (state->TxSdu == CanTpTxSduId))
         {
-            (void)CanIf_CancelTransmit(CanTp_Config->CanTpTxSdus[CanTpTxSduId].CanIfTxPduId);
             CanTp_clearTx(state);
             state->State = CANTP_CH_IDLE;
         }

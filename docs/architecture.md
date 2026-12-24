@@ -36,7 +36,7 @@ src/
 ports/host/    主机参考移植，供单元测试和仿真使用
 config/        配置工具的输出目录，不入库
 examples/      参考配置
-test/          主机单元测试；test/stubs 是 CanIf、PduR 的桩，test/config 是 casting 输出的样板配置
+test/          主机单元测试；test/stubs 是 Dcm、CanSm 的桩，test/config 是 casting 输出的样板配置
 tools/         检查脚本
 docs/          规范、架构、需求、路线
 ```

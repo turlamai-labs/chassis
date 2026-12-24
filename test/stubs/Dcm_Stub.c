@@ -1,25 +1,26 @@
 /**
- * @file PduR_Stub.c
+ *
+ * @file Dcm_Stub.c
  * @module Test
- * @brief Simulation of the upper layer and of time for the host tests.
+ * @brief Simulation of the diagnostic manager and of time for the host tests.
  * @description
- *   Plays the upper layer of the transport layer: offers a receive buffer
- *   of a given size, provides transmit data, records the indications and
- *   confirmations. Also drives the simulated time: every main function
- *   period it confirms the frames the CAN interface accepted and then
- *   calls CanTp_MainFunction.
+ *   Plays the upper layer of the transport layer the way the diagnostic
+ *   manager does: offers a receive buffer, serves the data of a message to
+   send and records the indications and confirmations. Time is advanced
+ *   with Dcm_Stub_Run, which confirms the frames the stack queued and
+ *   calls CanTp_MainFunction every ten milliseconds.
  * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
  * @author ren.ji
  * @version 0.1.0
  * @misra Host-only test code. Not subject to MISRA C:2012.
  */
-
-#include "PduR_Stub.h"
+#include "Dcm_Stub.h"
 #include "CanTp.h"
+#include "Can_Host.h"
 #include "ComStack_Types.h"
 
-#define PDUR_STUB_MAX_RECORDS        (16U)
-#define PDUR_STUB_PERIOD_MS          (10U)
+#define DCM_STUB_MAX_RECORDS        (16U)
+#define DCM_STUB_PERIOD_MS          (10U)
 
 static const unsigned char * TxSource;
 static unsigned int TxSourceLength;
@@ -29,15 +30,12 @@ static unsigned int RxBufferCapacity;
 static unsigned int RxBufferUsed;
 static int RefuseReception;
 static int FailCopyTx;
-static int FailNextConfirmation;
 
-static PduR_Stub_Indication RxRecords[PDUR_STUB_MAX_RECORDS];
+static Dcm_Stub_Indication RxRecords[DCM_STUB_MAX_RECORDS];
 static unsigned int RxRecordCount;
-static PduR_Stub_Indication TxRecords[PDUR_STUB_MAX_RECORDS];
+static Dcm_Stub_Indication TxRecords[DCM_STUB_MAX_RECORDS];
 static unsigned int TxRecordCount;
 
-static unsigned int PendingConfirmations[PDUR_STUB_MAX_RECORDS];
-static unsigned int PendingConfirmationCount;
 
 static void copyBytes(unsigned char * to, const unsigned char * from, unsigned int length)
 {
@@ -49,7 +47,7 @@ static void copyBytes(unsigned char * to, const unsigned char * from, unsigned i
     }
 }
 
-void PduR_Stub_Reset(void)
+void Dcm_Stub_Reset(void)
 {
     unsigned int index;
 
@@ -61,100 +59,80 @@ void PduR_Stub_Reset(void)
     RxBufferUsed = 0U;
     RefuseReception = 0;
     FailCopyTx = 0;
-    FailNextConfirmation = 0;
     RxRecordCount = 0U;
     TxRecordCount = 0U;
-    PendingConfirmationCount = 0U;
-    for (index = 0U; index < PDUR_STUB_MAX_RECORDS; index++)
+    for (index = 0U; index < DCM_STUB_MAX_RECORDS; index++)
     {
         RxRecords[index].Valid = 0;
         TxRecords[index].Valid = 0;
     }
 }
 
-void PduR_Stub_SetTxSource(const unsigned char * data, unsigned int length)
+void Dcm_Stub_SetTxSource(const unsigned char * data, unsigned int length)
 {
     TxSource = data;
     TxSourceLength = length;
     TxSourceOffset = 0U;
 }
 
-void PduR_Stub_SetRxBuffer(unsigned char * buffer, unsigned int capacity)
+void Dcm_Stub_SetRxBuffer(unsigned char * buffer, unsigned int capacity)
 {
     RxBuffer = buffer;
     RxBufferCapacity = capacity;
     RxBufferUsed = 0U;
 }
 
-void PduR_Stub_RefuseReception(int refuse)
+void Dcm_Stub_RefuseReception(int refuse)
 {
     RefuseReception = refuse;
 }
 
-void PduR_Stub_FailCopyTx(int fail)
+void Dcm_Stub_FailCopyTx(int fail)
 {
     FailCopyTx = fail;
 }
 
-unsigned int PduR_Stub_RxLength(void)
+unsigned int Dcm_Stub_RxLength(void)
 {
     return RxBufferUsed;
 }
 
-unsigned int PduR_Stub_RxIndicationCount(void)
+unsigned int Dcm_Stub_RxIndicationCount(void)
 {
     return RxRecordCount;
 }
 
-PduR_Stub_Indication PduR_Stub_RxIndication(unsigned int index)
+Dcm_Stub_Indication Dcm_Stub_RxIndication(unsigned int index)
 {
-    return (index < PDUR_STUB_MAX_RECORDS) ? RxRecords[index] : RxRecords[0];
+    return (index < DCM_STUB_MAX_RECORDS) ? RxRecords[index] : RxRecords[0];
 }
 
-unsigned int PduR_Stub_TxConfirmationCount(void)
+unsigned int Dcm_Stub_TxConfirmationCount(void)
 {
     return TxRecordCount;
 }
 
-PduR_Stub_Indication PduR_Stub_TxConfirmation(unsigned int index)
+Dcm_Stub_Indication Dcm_Stub_TxConfirmation(unsigned int index)
 {
-    return (index < PDUR_STUB_MAX_RECORDS) ? TxRecords[index] : TxRecords[0];
+    return (index < DCM_STUB_MAX_RECORDS) ? TxRecords[index] : TxRecords[0];
 }
 
-void PduR_Stub_NotePendingConfirmation(unsigned int canIfTxPduId)
-{
-    if (PendingConfirmationCount < PDUR_STUB_MAX_RECORDS)
-    {
-        PendingConfirmations[PendingConfirmationCount] = canIfTxPduId;
-        PendingConfirmationCount++;
-    }
-}
 
-void PduR_Stub_FailNextConfirmation(int fail)
-{
-    FailNextConfirmation = fail;
-}
 
-void PduR_Stub_Run(unsigned int milliseconds)
+void Dcm_Stub_Run(unsigned int milliseconds)
 {
-    unsigned int cycles = (milliseconds + PDUR_STUB_PERIOD_MS - 1U) / PDUR_STUB_PERIOD_MS;
+    unsigned int cycles = (milliseconds + DCM_STUB_PERIOD_MS - 1U) / DCM_STUB_PERIOD_MS;
     unsigned int cycle;
-    unsigned int index;
 
     for (cycle = 0U; cycle < cycles; cycle++)
     {
-        for (index = 0U; index < PendingConfirmationCount; index++)
-        {
-            CanTp_TxConfirmation((PduIdType)PendingConfirmations[index], (FailNextConfirmation != 0) ? E_NOT_OK : E_OK);
-        }
-        PendingConfirmationCount = 0U;
-        FailNextConfirmation = 0;
+        Can_Host_Process();
         CanTp_MainFunction();
     }
 }
 
-/* Upper layer services called by the transport layer. */
-BufReq_ReturnType PduR_CanTpStartOfReception(PduIdType id, const PduInfoType * info, RetryType result, PduLengthType * availablePtr)
+/* Services of the diagnostic manager called through the PDU router. */
+BufReq_ReturnType Dcm_StartOfReception(PduIdType id, const PduInfoType * info, RetryType result, PduLengthType * availablePtr)
 {
     BufReq_ReturnType answer = BUFREQ_NOT_OK;
     unsigned int space;
@@ -178,7 +156,7 @@ BufReq_ReturnType PduR_CanTpStartOfReception(PduIdType id, const PduInfoType * i
     return answer;
 }
 
-BufReq_ReturnType PduR_CanTpCopyRxData(PduIdType id, const PduInfoType * info, RetryType * resultPtr)
+BufReq_ReturnType Dcm_CopyRxData(PduIdType id, const PduInfoType * info, RetryType * resultPtr)
 {
     BufReq_ReturnType answer = BUFREQ_NOT_OK;
     unsigned int space;
@@ -202,9 +180,9 @@ BufReq_ReturnType PduR_CanTpCopyRxData(PduIdType id, const PduInfoType * info, R
     return answer;
 }
 
-void PduR_CanTpRxIndication(PduIdType id, Std_ReturnType result)
+void Dcm_TpRxIndication(PduIdType id, Std_ReturnType result)
 {
-    if (RxRecordCount < PDUR_STUB_MAX_RECORDS)
+    if (RxRecordCount < DCM_STUB_MAX_RECORDS)
     {
         RxRecords[RxRecordCount].Valid = 1;
         RxRecords[RxRecordCount].SduId = (unsigned int)id;
@@ -213,7 +191,7 @@ void PduR_CanTpRxIndication(PduIdType id, Std_ReturnType result)
     }
 }
 
-BufReq_ReturnType PduR_CanTpCopyTxData(PduIdType id, const PduInfoType * info, RetryType * resultPtr, PduLengthType * availablePtr)
+BufReq_ReturnType Dcm_CopyTxData(PduIdType id, const PduInfoType * info, RetryType * resultPtr, PduLengthType * availablePtr)
 {
     BufReq_ReturnType answer = BUFREQ_NOT_OK;
     unsigned int remaining;
@@ -236,9 +214,9 @@ BufReq_ReturnType PduR_CanTpCopyTxData(PduIdType id, const PduInfoType * info, R
     return answer;
 }
 
-void PduR_CanTpTxConfirmation(PduIdType id, Std_ReturnType result)
+void Dcm_TxConfirmation(PduIdType id, Std_ReturnType result)
 {
-    if (TxRecordCount < PDUR_STUB_MAX_RECORDS)
+    if (TxRecordCount < DCM_STUB_MAX_RECORDS)
     {
         TxRecords[TxRecordCount].Valid = 1;
         TxRecords[TxRecordCount].SduId = (unsigned int)id;

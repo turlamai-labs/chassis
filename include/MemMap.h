@@ -93,3 +93,22 @@
 #ifdef CANTP_STOP_SEC_CONFIG_DATA
 #undef CANTP_STOP_SEC_CONFIG_DATA
 #endif
+
+/* CAN interface (CanIf) and PDU router (PduR); both only have code,
+   their configuration is generated in <Module>_Cfg.c. */
+
+#ifdef CANIF_START_SEC_CODE
+#undef CANIF_START_SEC_CODE
+#endif
+
+#ifdef CANIF_STOP_SEC_CODE
+#undef CANIF_STOP_SEC_CODE
+#endif
+
+#ifdef PDUR_START_SEC_CODE
+#undef PDUR_START_SEC_CODE
+#endif
+
+#ifdef PDUR_STOP_SEC_CODE
+#undef PDUR_STOP_SEC_CODE
+#endif
