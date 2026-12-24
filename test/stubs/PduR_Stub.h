@@ -11,6 +11,7 @@
 #define TEST_PDUR_STUB_H
 
 #include "Std_Types.h"
+#include "ComStack_Types.h"
 
 /** Result of the last reception reported to the upper layer. */
 typedef struct
