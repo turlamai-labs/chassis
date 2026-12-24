@@ -25,9 +25,10 @@
 ```bash
 cmake -S . -B build && cmake --build build && ctest --test-dir build
 racket tools/check-headers.rkt .
+racket tools/joint-build.rkt casting=<casting checkout>   # 有 casting 检出时
 ```
 
-两项都通过才算完成。新增模块必须同时带上单元测试。
+前两项都通过才算完成。新增模块必须同时带上单元测试。新增或改动配置表时，`test/config/` 下的样例配置必须与 casting 生成的同名文件保持同样的宏名与结构（casting 的 `examples/lidar-demo.rkt` 是同一份 ECU 配置），有 casting 检出时用 `tools/joint-build.rkt` 做联合验证。
 
 ## 常用命令
 

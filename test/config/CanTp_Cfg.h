@@ -19,9 +19,9 @@
 #include "CanIf_Cfg.h"
 
 /* Identifiers of the N-SDUs towards the upper layer. */
-#define CANTP_RX_SDU_DIAG_PHYS         (0U)
-#define CANTP_RX_SDU_DIAG_FUNC         (1U)
-#define CANTP_TX_SDU_DIAG_RESP         (0U)
+#define CANTP_RX_SDU_DIAG_REQUEST_PHYSICAL         (0U)
+#define CANTP_RX_SDU_DIAG_REQUEST_FUNCTIONAL         (1U)
+#define CANTP_TX_SDU_DIAG_RESPONSE         (0U)
 
 #define CANTP_DEV_ERROR_DETECT          (STD_ON)
 
