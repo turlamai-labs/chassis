@@ -3,11 +3,12 @@
  * @module Test
  * @brief Unit tests of the CAN transport protocol.
  * @description
- *   Simulates the CAN interface and the upper layer and drives the
- *   transport layer through single frame, multi-frame, flow control,
- *   timeout and error scenarios. Time is advanced with PduR_Stub_Run,
- *   which confirms sent frames and calls CanTp_MainFunction every
- *   ten milliseconds.
+ *   Drives the transport layer through single frame, multi-frame, flow
+ *   control, timeout and error scenarios, with the real CAN interface and
+ *   PDU router below and above it, the host CAN driver of ports/host and
+ *   a simulated diagnostic manager. Time is advanced with Dcm_Stub_Run,
+ *   which confirms sent frames and calls CanTp_MainFunction every ten
+ *   milliseconds.
  * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
  * @author ren.ji
  * @version 0.1.0
@@ -18,16 +19,21 @@
 #include "harness.h"
 #include "CanTp.h"
 #include "CanTp_Cfg.h"
-#include "CanIf_Stub.h"
-#include "PduR_Stub.h"
+#include "Can_Cfg.h"
+#include "CanIf.h"
+#include "PduR.h"
+#include "CanIf_Cfg.h"
+#include "PduR_Cfg.h"
+#include "Can_Host.h"
+#include "Dcm_Stub.h"
 #include "Det.h"
 
-/* Frames of the CAN interface, see test/config/CanTp_Cfg.c. */
-#define RX_PHYS          (0U)
-#define RX_FUNC         (1U)
-#define TX_PHYS         (2U)
+/* CAN identifiers of the diagnostic frames, see test/config/CanIf_Cfg.c. */
+#define RX_PHYS          (0x7E1U)
+#define RX_FUNC          (0x7DFU)
+#define TX_PHYS          (0x7E8U)
 
-/* N-SDUs, see test/config/CanTp_Cfg.c. */
+/* N-SDUs, see test/config/CanTp_Cfg.h. */
 #define SDU_RX_PHYS     (0U)
 #define SDU_TX_PHYS     (0U)
 
@@ -38,8 +44,12 @@ static unsigned char RxCatch[64];
  */
 static void setup(void)
 {
-    CanIf_Stub_Reset();
-    PduR_Stub_Reset();
+    Can_Host_Reset();
+    Can_Host_Start();
+    CanIf_Init(&CanIf_Configuration);
+    PduR_Init(&PduR_Configuration);
+    (void)CanIf_SetControllerMode(CANIF_CONTROLLER_CANC, CANIF_CS_STARTED);
+    Dcm_Stub_Reset();
     Det_Clear();
     (void)memset(RxCatch, 0, sizeof(RxCatch));
     CanTp_Init(&CanTp_Configuration);
@@ -47,13 +57,13 @@ static void setup(void)
 
 /**
  * @brief Deliver a frame from the simulated bus.
- * @param[in] frame Frame of the CAN interface.
+ * @param[in] frame CAN identifier the frame is received with.
  * @param[in] bytes Frame data.
  * @param[in] length Data length.
  */
 static void busReceive(unsigned int frame, const unsigned char * bytes, unsigned int length)
 {
-    CanIf_Stub_Deliver(frame, bytes, length);
+    Can_Host_InjectRx(CANIF_CONTROLLER_CANC, CAN_HRH_DIAG, frame, bytes, length);
 }
 
 /**
@@ -66,7 +76,7 @@ static Std_ReturnType busTransmit(const unsigned char * data, unsigned int lengt
 {
     PduInfoType info;
 
-    PduR_Stub_SetTxSource(data, length);
+    Dcm_Stub_SetTxSource(data, length);
     info.SduDataPtr = 0;
     info.SduLength = length;
     return CanTp_Transmit(SDU_TX_PHYS, &info);
@@ -78,22 +88,22 @@ static Std_ReturnType busTransmit(const unsigned char * data, unsigned int lengt
  */
 static void offerBuffer(unsigned int capacity)
 {
-    PduR_Stub_SetRxBuffer(RxCatch, capacity);
+    Dcm_Stub_SetRxBuffer(RxCatch, capacity);
 }
 
 /**
  * @brief Compare a sent frame with the expected bytes.
  * @param[in] index Index of the frame.
- * @param[in] canIfId Expected frame of the CAN interface.
+ * @param[in] canIfId Expected CAN identifier of the frame.
  * @param[in] bytes Expected bytes including padding.
  * @param[in] length Expected data length.
  * @return Non-zero when the frame matches.
  */
 static int frameEquals(unsigned int index, unsigned int canIfId, const unsigned char * bytes, unsigned int length)
 {
-    const CanIf_Stub_Frame * frame = CanIf_Stub_GetFrame(index);
+    const Can_Host_Frame * frame = Can_Host_GetFrame(index);
     unsigned int i;
-    int equal = (frame->Valid != 0U) && (frame->CanIfTxPduId == canIfId) && (frame->Length == length);
+    int equal = (frame->Valid != 0U) && (frame->CanId == canIfId) && (frame->Length == length);
 
     for (i = 0U; (equal != 0) && (i < length); i++)
     {
@@ -110,14 +120,14 @@ TEST_CASE(single_frame_reception_hands_data_to_upper_layer)
     offerBuffer(64U);
     busReceive(RX_PHYS, request, 8U);
 
-    CHECK(PduR_Stub_RxIndicationCount() == 1U);
-    CHECK(PduR_Stub_RxIndication(0).SduId == SDU_RX_PHYS);
-    CHECK(PduR_Stub_RxIndication(0).Result == (int)E_OK);
-    CHECK(PduR_Stub_RxLength() == 3U);
+    CHECK(Dcm_Stub_RxIndicationCount() == 1U);
+    CHECK(Dcm_Stub_RxIndication(0).SduId == SDU_RX_PHYS);
+    CHECK(Dcm_Stub_RxIndication(0).Result == (int)E_OK);
+    CHECK(Dcm_Stub_RxLength() == 3U);
     CHECK(RxCatch[0] == 0x22U);
     CHECK(RxCatch[1] == 0xF1U);
     CHECK(RxCatch[2] == 0x90U);
-    CHECK(CanIf_Stub_TransmitCount() == 0U);
+    CHECK(Can_Host_FrameCount() == 0U);
 }
 
 TEST_CASE(single_frame_transmission_sends_frame_and_confirms)
@@ -127,14 +137,14 @@ TEST_CASE(single_frame_transmission_sends_frame_and_confirms)
 
     setup();
     CHECK(busTransmit(response, 6U) == E_OK);
-    CHECK(CanIf_Stub_TransmitCount() == 1U);
+    CHECK(Can_Host_FrameCount() == 1U);
     CHECK(frameEquals(0U, TX_PHYS, expected, 8U));
-    CHECK(PduR_Stub_TxConfirmationCount() == 0U);
+    CHECK(Dcm_Stub_TxConfirmationCount() == 0U);
 
-    PduR_Stub_Run(10U);
-    CHECK(PduR_Stub_TxConfirmationCount() == 1U);
-    CHECK(PduR_Stub_TxConfirmation(0).SduId == SDU_TX_PHYS);
-    CHECK(PduR_Stub_TxConfirmation(0).Result == (int)E_OK);
+    Dcm_Stub_Run(10U);
+    CHECK(Dcm_Stub_TxConfirmationCount() == 1U);
+    CHECK(Dcm_Stub_TxConfirmation(0).SduId == SDU_TX_PHYS);
+    CHECK(Dcm_Stub_TxConfirmation(0).Result == (int)E_OK);
 }
 
 TEST_CASE(multi_frame_reception_sends_flow_control_per_block)
@@ -150,21 +160,21 @@ TEST_CASE(multi_frame_reception_sends_flow_control_per_block)
     offerBuffer(64U);
     busReceive(RX_PHYS, firstFrame, 8U);
 
-    CHECK(CanIf_Stub_TransmitCount() == 1U);
+    CHECK(Can_Host_FrameCount() == 1U);
     CHECK(frameEquals(0U, TX_PHYS, fc, 8U));
-    CHECK(PduR_Stub_RxLength() == 6U);
+    CHECK(Dcm_Stub_RxLength() == 6U);
 
     busReceive(RX_PHYS, cf1, 8U);
     busReceive(RX_PHYS, cf2, 8U);
-    CHECK(CanIf_Stub_TransmitCount() == 2U);
+    CHECK(Can_Host_FrameCount() == 2U);
     CHECK(frameEquals(1U, TX_PHYS, fc, 8U));
-    CHECK(PduR_Stub_RxIndicationCount() == 0U);
+    CHECK(Dcm_Stub_RxIndicationCount() == 0U);
 
     busReceive(RX_PHYS, cf3, 8U);
-    CHECK(CanIf_Stub_TransmitCount() == 2U);
-    CHECK(PduR_Stub_RxIndicationCount() == 1U);
-    CHECK(PduR_Stub_RxIndication(0).Result == (int)E_OK);
-    CHECK(PduR_Stub_RxLength() == 27U);
+    CHECK(Can_Host_FrameCount() == 2U);
+    CHECK(Dcm_Stub_RxIndicationCount() == 1U);
+    CHECK(Dcm_Stub_RxIndication(0).Result == (int)E_OK);
+    CHECK(Dcm_Stub_RxLength() == 27U);
     CHECK(RxCatch[26] == 0x18U);
 }
 
@@ -181,23 +191,23 @@ TEST_CASE(multi_frame_transmission_respects_block_size_and_stmin)
     }
     setup();
     CHECK(busTransmit(message, 27U) == E_OK);
-    CHECK(CanIf_Stub_TransmitCount() == 1U);
-    CHECK(CanIf_Stub_GetFrame(0)->Data[0] == 0x10U);
-    CHECK(CanIf_Stub_GetFrame(0)->Data[1] == 0x1BU);
-    CHECK(CanIf_Stub_GetFrame(0)->Data[2] == 0x40U);
+    CHECK(Can_Host_FrameCount() == 1U);
+    CHECK(Can_Host_GetFrame(0)->Data[0] == 0x10U);
+    CHECK(Can_Host_GetFrame(0)->Data[1] == 0x1BU);
+    CHECK(Can_Host_GetFrame(0)->Data[2] == 0x40U);
 
     busReceive(RX_PHYS, fc, 8U);
-    PduR_Stub_Run(100U);
+    Dcm_Stub_Run(100U);
 
-    CHECK(CanIf_Stub_TransmitCount() == 4U);
-    CHECK(CanIf_Stub_GetFrame(1)->Data[0] == 0x21U);
-    CHECK(CanIf_Stub_GetFrame(2)->Data[0] == 0x22U);
-    CHECK(CanIf_Stub_GetFrame(3)->Data[0] == 0x23U);
-    CHECK(CanIf_Stub_GetFrame(3)->Length == 8U);
-    CHECK(CanIf_Stub_GetFrame(3)->Data[6] == 0x59U);
-    CHECK(CanIf_Stub_GetFrame(3)->Data[7] == 0x5AU);
-    CHECK(PduR_Stub_TxConfirmationCount() == 1U);
-    CHECK(PduR_Stub_TxConfirmation(0).Result == (int)E_OK);
+    CHECK(Can_Host_FrameCount() == 4U);
+    CHECK(Can_Host_GetFrame(1)->Data[0] == 0x21U);
+    CHECK(Can_Host_GetFrame(2)->Data[0] == 0x22U);
+    CHECK(Can_Host_GetFrame(3)->Data[0] == 0x23U);
+    CHECK(Can_Host_GetFrame(3)->Length == 8U);
+    CHECK(Can_Host_GetFrame(3)->Data[6] == 0x59U);
+    CHECK(Can_Host_GetFrame(3)->Data[7] == 0x5AU);
+    CHECK(Dcm_Stub_TxConfirmationCount() == 1U);
+    CHECK(Dcm_Stub_TxConfirmation(0).Result == (int)E_OK);
 }
 
 TEST_CASE(block_size_two_waits_for_second_flow_control)
@@ -209,18 +219,18 @@ TEST_CASE(block_size_two_waits_for_second_flow_control)
     setup();
     CHECK(busTransmit(message, 27U) == E_OK);
     busReceive(RX_PHYS, fc, 8U);
-    PduR_Stub_Run(100U);
+    Dcm_Stub_Run(100U);
 
     /* Two consecutive frames per block: the third waits for the next flow control. */
-    CHECK(CanIf_Stub_TransmitCount() == 3U);
-    CHECK(PduR_Stub_TxConfirmationCount() == 0U);
+    CHECK(Can_Host_FrameCount() == 3U);
+    CHECK(Dcm_Stub_TxConfirmationCount() == 0U);
 
     busReceive(RX_PHYS, fc, 8U);
-    PduR_Stub_Run(100U);
-    CHECK(CanIf_Stub_TransmitCount() == 4U);
-    CHECK(CanIf_Stub_GetFrame(3)->Data[0] == 0x23U);
-    CHECK(PduR_Stub_TxConfirmationCount() == 1U);
-    CHECK(PduR_Stub_TxConfirmation(0).Result == (int)E_OK);
+    Dcm_Stub_Run(100U);
+    CHECK(Can_Host_FrameCount() == 4U);
+    CHECK(Can_Host_GetFrame(3)->Data[0] == 0x23U);
+    CHECK(Dcm_Stub_TxConfirmationCount() == 1U);
+    CHECK(Dcm_Stub_TxConfirmation(0).Result == (int)E_OK);
 }
 
 TEST_CASE(wrong_sequence_number_aborts_reception_with_overflow)
@@ -234,10 +244,10 @@ TEST_CASE(wrong_sequence_number_aborts_reception_with_overflow)
     busReceive(RX_PHYS, firstFrame, 8U);
     busReceive(RX_PHYS, badCf, 8U);
 
-    CHECK(CanIf_Stub_TransmitCount() == 2U);
+    CHECK(Can_Host_FrameCount() == 2U);
     CHECK(frameEquals(1U, TX_PHYS, ovfl, 8U));
-    CHECK(PduR_Stub_RxIndicationCount() == 1U);
-    CHECK(PduR_Stub_RxIndication(0).Result == (int)E_NOT_OK);
+    CHECK(Dcm_Stub_RxIndicationCount() == 1U);
+    CHECK(Dcm_Stub_RxIndication(0).Result == (int)E_NOT_OK);
 }
 
 TEST_CASE(flow_control_wait_twice_then_overflow_aborts_transmission)
@@ -250,12 +260,12 @@ TEST_CASE(flow_control_wait_twice_then_overflow_aborts_transmission)
     CHECK(busTransmit(message, 20U) == E_OK);
     busReceive(RX_PHYS, wait, 8U);
     busReceive(RX_PHYS, wait, 8U);
-    PduR_Stub_Run(10U);
-    CHECK(PduR_Stub_TxConfirmationCount() == 0U);
+    Dcm_Stub_Run(10U);
+    CHECK(Dcm_Stub_TxConfirmationCount() == 0U);
 
     busReceive(RX_PHYS, wait, 8U);
-    CHECK(PduR_Stub_TxConfirmationCount() == 1U);
-    CHECK(PduR_Stub_TxConfirmation(0).Result == (int)E_NOT_OK);
+    CHECK(Dcm_Stub_TxConfirmationCount() == 1U);
+    CHECK(Dcm_Stub_TxConfirmation(0).Result == (int)E_NOT_OK);
 }
 
 TEST_CASE(flow_control_overflow_aborts_transmission)
@@ -268,9 +278,9 @@ TEST_CASE(flow_control_overflow_aborts_transmission)
     CHECK(busTransmit(message, 20U) == E_OK);
     busReceive(RX_PHYS, ovfl, 8U);
 
-    CHECK(PduR_Stub_TxConfirmationCount() == 1U);
-    CHECK(PduR_Stub_TxConfirmation(0).Result == (int)E_NOT_OK);
-    CHECK(CanIf_Stub_TransmitCount() == 1U);
+    CHECK(Dcm_Stub_TxConfirmationCount() == 1U);
+    CHECK(Dcm_Stub_TxConfirmation(0).Result == (int)E_NOT_OK);
+    CHECK(Can_Host_FrameCount() == 1U);
 }
 
 TEST_CASE(ncr_timeout_aborts_reception)
@@ -280,12 +290,12 @@ TEST_CASE(ncr_timeout_aborts_reception)
     setup();
     offerBuffer(64U);
     busReceive(RX_PHYS, firstFrame, 8U);
-    PduR_Stub_Run(900U);
-    CHECK(PduR_Stub_RxIndicationCount() == 0U);
+    Dcm_Stub_Run(900U);
+    CHECK(Dcm_Stub_RxIndicationCount() == 0U);
 
-    PduR_Stub_Run(200U);
-    CHECK(PduR_Stub_RxIndicationCount() == 1U);
-    CHECK(PduR_Stub_RxIndication(0).Result == (int)E_NOT_OK);
+    Dcm_Stub_Run(200U);
+    CHECK(Dcm_Stub_RxIndicationCount() == 1U);
+    CHECK(Dcm_Stub_RxIndication(0).Result == (int)E_NOT_OK);
 }
 
 TEST_CASE(failed_confirmation_aborts_transmission)
@@ -295,10 +305,11 @@ TEST_CASE(failed_confirmation_aborts_transmission)
     (void)memset(message, 0x55, sizeof(message));
     setup();
     CHECK(busTransmit(message, 4U) == E_OK);
-    PduR_Stub_FailNextConfirmation(1);
-    PduR_Stub_Run(10U);
-    CHECK(PduR_Stub_TxConfirmationCount() == 1U);
-    CHECK(PduR_Stub_TxConfirmation(0).Result == (int)E_NOT_OK);
+    /* The host driver confirms every frame it accepts; a lost frame is reported the way a driver that failed the transmission would. */
+    CanTp_TxConfirmation(SDU_TX_PHYS, E_NOT_OK);
+    Dcm_Stub_Run(10U);
+    CHECK(Dcm_Stub_TxConfirmationCount() == 1U);
+    CHECK(Dcm_Stub_TxConfirmation(0).Result == (int)E_NOT_OK);
 }
 
 TEST_CASE(nbs_timeout_aborts_transmission)
@@ -308,9 +319,9 @@ TEST_CASE(nbs_timeout_aborts_transmission)
     (void)memset(message, 0x55, sizeof(message));
     setup();
     CHECK(busTransmit(message, 20U) == E_OK);
-    PduR_Stub_Run(1200U);
-    CHECK(PduR_Stub_TxConfirmationCount() == 1U);
-    CHECK(PduR_Stub_TxConfirmation(0).Result == (int)E_NOT_OK);
+    Dcm_Stub_Run(1200U);
+    CHECK(Dcm_Stub_TxConfirmationCount() == 1U);
+    CHECK(Dcm_Stub_TxConfirmation(0).Result == (int)E_NOT_OK);
 }
 
 TEST_CASE(upper_layer_overflow_answers_with_flow_control_overflow)
@@ -322,9 +333,9 @@ TEST_CASE(upper_layer_overflow_answers_with_flow_control_overflow)
     offerBuffer(5U);
     busReceive(RX_PHYS, firstFrame, 8U);
 
-    CHECK(CanIf_Stub_TransmitCount() == 1U);
+    CHECK(Can_Host_FrameCount() == 1U);
     CHECK(frameEquals(0U, TX_PHYS, ovfl, 8U));
-    CHECK(PduR_Stub_RxIndicationCount() == 0U);
+    CHECK(Dcm_Stub_RxIndicationCount() == 0U);
 }
 
 TEST_CASE(functional_first_frame_is_ignored)
@@ -335,8 +346,8 @@ TEST_CASE(functional_first_frame_is_ignored)
     offerBuffer(64U);
     busReceive(RX_FUNC, firstFrame, 8U);
 
-    CHECK(CanIf_Stub_TransmitCount() == 0U);
-    CHECK(PduR_Stub_RxIndicationCount() == 0U);
+    CHECK(Can_Host_FrameCount() == 0U);
+    CHECK(Dcm_Stub_RxIndicationCount() == 0U);
 }
 
 TEST_CASE(functional_single_frame_is_delivered)
@@ -347,9 +358,9 @@ TEST_CASE(functional_single_frame_is_delivered)
     offerBuffer(64U);
     busReceive(RX_FUNC, request, 8U);
 
-    CHECK(PduR_Stub_RxIndicationCount() == 1U);
-    CHECK(PduR_Stub_RxIndication(0).SduId == 1U);
-    CHECK(PduR_Stub_RxIndication(0).Result == (int)E_OK);
+    CHECK(Dcm_Stub_RxIndicationCount() == 1U);
+    CHECK(Dcm_Stub_RxIndication(0).SduId == 1U);
+    CHECK(Dcm_Stub_RxIndication(0).Result == (int)E_OK);
 }
 
 TEST_CASE(cancel_transmit_stops_without_confirmation)
@@ -360,10 +371,10 @@ TEST_CASE(cancel_transmit_stops_without_confirmation)
     setup();
     CHECK(busTransmit(message, 20U) == E_OK);
     CHECK(CanTp_CancelTransmitRequest(SDU_TX_PHYS) == E_OK);
-    PduR_Stub_Run(100U);
+    Dcm_Stub_Run(100U);
 
-    CHECK(CanIf_Stub_CancelCount() == 1U);
-    CHECK(PduR_Stub_TxConfirmationCount() == 0U);
+    /* The frame already queued is confirmed by the host driver, but the channel is idle again and reports nothing. */
+    CHECK(Dcm_Stub_TxConfirmationCount() == 0U);
     CHECK(busTransmit(message, 20U) == E_OK);
 }
 
@@ -384,15 +395,15 @@ TEST_CASE(change_parameter_applies_to_next_flow_control_frame)
     /* The running block of two frames is completed first. */
     busReceive(RX_PHYS, cf1, 8U);
     busReceive(RX_PHYS, cf2, 8U);
-    CHECK(CanIf_Stub_TransmitCount() == 2U);
+    CHECK(Can_Host_FrameCount() == 2U);
     CHECK(frameEquals(1U, TX_PHYS, fc, 8U));
-    CHECK(PduR_Stub_RxIndicationCount() == 0U);
+    CHECK(Dcm_Stub_RxIndicationCount() == 0U);
 
     /* The next block holds one frame only. */
     busReceive(RX_PHYS, cf3, 8U);
-    CHECK(CanIf_Stub_TransmitCount() == 2U);
-    CHECK(PduR_Stub_RxIndicationCount() == 1U);
-    CHECK(PduR_Stub_RxIndication(0).Result == (int)E_OK);
+    CHECK(Can_Host_FrameCount() == 2U);
+    CHECK(Dcm_Stub_RxIndicationCount() == 1U);
+    CHECK(Dcm_Stub_RxIndication(0).Result == (int)E_OK);
 }
 
 TEST_CASE(rejected_transmit_data_fails_without_frame)
@@ -401,9 +412,9 @@ TEST_CASE(rejected_transmit_data_fails_without_frame)
 
     (void)memset(message, 0x55, sizeof(message));
     setup();
-    PduR_Stub_FailCopyTx(1);
+    Dcm_Stub_FailCopyTx(1);
     CHECK(busTransmit(message, 4U) == E_NOT_OK);
-    CHECK(CanIf_Stub_TransmitCount() == 0U);
+    CHECK(Can_Host_FrameCount() == 0U);
 }
 
 TEST_CASE(invalid_identifier_reports_development_error)

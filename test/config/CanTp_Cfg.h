@@ -16,6 +16,12 @@
 
 #include "Std_Types.h"
 #include "CanTp_Types.h"
+#include "CanIf_Cfg.h"
+
+/* Identifiers of the N-SDUs towards the upper layer. */
+#define CANTP_RX_SDU_DIAG_PHYS         (0U)
+#define CANTP_RX_SDU_DIAG_FUNC         (1U)
+#define CANTP_TX_SDU_DIAG_RESP         (0U)
 
 #define CANTP_DEV_ERROR_DETECT          (STD_ON)
 
