@@ -17,29 +17,29 @@
 #include "CanTp_Cfg.h"
 
 /* Frames of the CAN interface. */
-#define CANIF_RX_DIAG_PHYS_REQUEST      (0U)
-#define CANIF_RX_DIAG_FUNC_REQUEST      (1U)
-#define CANIF_TX_DIAG_RESPONSE          (2U)
+#define CANIF_RX_PDU_DIAG_REQUEST_PHYSICAL      (0U)
+#define CANIF_RX_PDU_DIAG_REQUEST_FUNCTIONAL      (1U)
+#define CANIF_TX_PDU_DIAG_RESPONSE          (2U)
 
 /* N-SDUs of the transport layer. */
-#define CANTP_RX_SDU_DIAG_PHYS          (0U)
-#define CANTP_RX_SDU_DIAG_FUNC          (1U)
-#define CANTP_TX_SDU_DIAG_RESP          (0U)
+#define CANTP_RX_SDU_DIAG_REQUEST_PHYSICAL          (0U)
+#define CANTP_RX_SDU_DIAG_REQUEST_FUNCTIONAL          (1U)
+#define CANTP_TX_SDU_DIAG_RESPONSE          (0U)
 
 /* N-SDUs the ECU receives. */
 const CanTp_RxNPduType CanTp_RxSdus[CANTP_RX_SDU_COUNT] =
 {
     {
-        CANTP_RX_SDU_DIAG_PHYS,         /* Identifier towards PduR */
-        CANIF_RX_DIAG_PHYS_REQUEST,     /* Frame of the CAN interface */
+        CANTP_RX_SDU_DIAG_REQUEST_PHYSICAL,         /* Identifier towards PduR */
+        CANIF_RX_PDU_DIAG_REQUEST_PHYSICAL,     /* Frame of the CAN interface */
         0U,                             /* Channel */
         CANTP_PHYSICAL,                 /* Addressing */
         0U,                             /* Address byte, unused */
         8U                              /* Padded frame length */
     },
     {
-        CANTP_RX_SDU_DIAG_FUNC,
-        CANIF_RX_DIAG_FUNC_REQUEST,
+        CANTP_RX_SDU_DIAG_REQUEST_FUNCTIONAL,
+        CANIF_RX_PDU_DIAG_REQUEST_FUNCTIONAL,
         0U,
         CANTP_FUNCTIONAL,
         0U,
@@ -51,8 +51,8 @@ const CanTp_RxNPduType CanTp_RxSdus[CANTP_RX_SDU_COUNT] =
 const CanTp_TxNPduType CanTp_TxSdus[CANTP_TX_SDU_COUNT] =
 {
     {
-        CANTP_TX_SDU_DIAG_RESP,
-        CANIF_TX_DIAG_RESPONSE,
+        CANTP_TX_SDU_DIAG_RESPONSE,
+        CANIF_TX_PDU_DIAG_RESPONSE,
         0U,
         CANTP_PHYSICAL,
         0U,
@@ -66,7 +66,7 @@ const CanTp_ChannelType CanTp_Channels[CANTP_CHANNEL_COUNT] =
     {
         CANTP_SEND_RECEIVE,            /* Direction */
         CANTP_NORMAL_ADDRESSING,       /* Addressing format */
-        CANTP_TX_SDU_DIAG_RESP,        /* N-SDU of flow control frames */
+        CANTP_TX_SDU_DIAG_RESPONSE,        /* N-SDU of flow control frames */
         2U,                            /* Accepted and sent FC.WAIT frames */
         5U,                            /* STmin announced in FC frames, ms */
         2U,                            /* Block size announced in FC frames */

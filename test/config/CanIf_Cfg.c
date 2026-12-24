@@ -36,7 +36,7 @@ const CanIf_ControllerConfigType CanIf_Controllers[CANIF_CONTROLLER_COUNT] =
 const CanIf_TxPduConfigType CanIf_TxPdus[1U] =
 {
     {
-        CANIF_TX_DIAG_RESPONSE,        /* Identifier towards PduR */
+        CANIF_TX_PDU_DIAG_RESPONSE,        /* Identifier towards PduR */
         CANIF_CONTROLLER_CANC,         /* Controller */
         CAN_HTH_DIAG_RESPONSE,         /* Transmit object */
         CAN_ID_DIAG_RESPONSE           /* Identifier sent */
@@ -47,14 +47,14 @@ const CanIf_TxPduConfigType CanIf_TxPdus[1U] =
 const CanIf_RxPduConfigType CanIf_RxPdus[2U] =
 {
     {
-        CANIF_RX_DIAG_PHYS_REQUEST,     /* Identifier towards PduR */
+        CANIF_RX_PDU_DIAG_REQUEST_PHYSICAL,     /* Identifier towards PduR */
         CANIF_CONTROLLER_CANC,          /* Controller */
         CAN_HRH_DIAG,                   /* Receive object */
         CAN_ID_DIAG_PHYS_REQUEST,       /* Identifier received */
         CANIF_STD_ID_MASK               /* Mask: one identifier */
     },
     {
-        CANIF_RX_DIAG_FUNC_REQUEST,
+        CANIF_RX_PDU_DIAG_REQUEST_FUNCTIONAL,
         CANIF_CONTROLLER_CANC,
         CAN_HRH_DIAG,
         CAN_ID_DIAG_FUNC_REQUEST,
