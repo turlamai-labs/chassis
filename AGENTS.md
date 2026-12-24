@@ -19,6 +19,7 @@
 - `config/generated/` 是工具输出，不手工编辑，不入库。
 - 不提交二进制文件（`.a`、`.lib`、`.obj`、可执行文件、固件镜像）。
 - 开发走分支和 PR，CI 通过后合并到 `main`。
+- 信息安全（`Crypto`、安全启动、安全刷写、`SecOC`、`IdsM`）、OTA 和网关诊断与 `turlamai/powertrain` 同步做：每个功能两仓各开一个 issue 并在正文互相引用；一端的设计定了，另一端的 issue 要更新依赖和接口约定。接口先写进两仓的 `docs/architecture.md`，再写代码。
 
 ## 验证底线
 
