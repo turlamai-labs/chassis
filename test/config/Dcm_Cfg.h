@@ -15,10 +15,10 @@
 #define DCM_CFG_H
 
 /* Receive PDUs: PDUs the diagnostic manager receives. */
-#define DCM_RX_SDU_DIAG_PHYS           (0U)    /* Physical request. */
-#define DCM_RX_SDU_DIAG_FUNC           (1U)    /* Functional request. */
+#define DCM_RX_SDU_DIAG_REQUEST_PHYSICAL           (0U)    /* Physical request. */
+#define DCM_RX_SDU_DIAG_REQUEST_FUNCTIONAL           (1U)    /* Functional request. */
 
 /* Transmit PDUs: PDUs the diagnostic manager sends. */
-#define DCM_TX_SDU_DIAG_RESP           (0U)    /* Answer to a physical request. */
+#define DCM_TX_SDU_DIAG_RESPONSE           (0U)    /* Answer to a physical request. */
 
 #endif /* DCM_CFG_H */

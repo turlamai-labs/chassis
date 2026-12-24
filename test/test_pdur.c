@@ -70,7 +70,7 @@ TEST_CASE(services_before_init_report_uninit)
     Can_Host_Reset();
     Det_Clear();
     fillInfo(&info, bytes, 4U);
-    CHECK(PduR_DcmTransmit(DCM_TX_SDU_DIAG_RESP, &info) == E_NOT_OK);
+    CHECK(PduR_DcmTransmit(DCM_TX_SDU_DIAG_RESPONSE, &info) == E_NOT_OK);
     CHECK(Det_GetLastError(&error) == E_OK);
     CHECK(error.ModuleId == 0x002BU);
     CHECK(error.ApiId == 0x02U);
@@ -84,9 +84,9 @@ TEST_CASE(request_frame_is_routed_to_transport_layer)
 
     setup();
     fillInfo(&info, request, 4U);
-    PduR_CanIfRxIndication(CANIF_RX_DIAG_PHYS_REQUEST, &info);
+    PduR_CanIfRxIndication(CANIF_RX_PDU_DIAG_REQUEST_PHYSICAL, &info);
     CHECK(Dcm_Stub_RxIndicationCount() == 1U);
-    CHECK(Dcm_Stub_RxIndication(0).SduId == DCM_RX_SDU_DIAG_PHYS);
+    CHECK(Dcm_Stub_RxIndication(0).SduId == DCM_RX_SDU_DIAG_REQUEST_PHYSICAL);
     CHECK(Dcm_Stub_RxLength() == 3U);
     CHECK(RxCatch[0] == 0x22U);
 }
@@ -98,9 +98,9 @@ TEST_CASE(functional_request_uses_its_own_route)
 
     setup();
     fillInfo(&info, request, 4U);
-    PduR_CanIfRxIndication(CANIF_RX_DIAG_FUNC_REQUEST, &info);
+    PduR_CanIfRxIndication(CANIF_RX_PDU_DIAG_REQUEST_FUNCTIONAL, &info);
     CHECK(Dcm_Stub_RxIndicationCount() == 1U);
-    CHECK(Dcm_Stub_RxIndication(0).SduId == DCM_RX_SDU_DIAG_FUNC);
+    CHECK(Dcm_Stub_RxIndication(0).SduId == DCM_RX_SDU_DIAG_REQUEST_FUNCTIONAL);
 }
 
 TEST_CASE(indication_without_route_reports_error)
@@ -126,7 +126,7 @@ TEST_CASE(answer_of_the_manager_reaches_the_bus)
     setup();
     Dcm_Stub_SetTxSource(answer, 4U);
     fillInfo(&info, answer, 4U);
-    CHECK(PduR_DcmTransmit(DCM_TX_SDU_DIAG_RESP, &info) == E_OK);
+    CHECK(PduR_DcmTransmit(DCM_TX_SDU_DIAG_RESPONSE, &info) == E_OK);
     CHECK(Can_Host_FrameCount() == 1U);
     CHECK(Can_Host_GetFrame(0)->CanId == 0x7E8U);
     /* Single frame of four bytes of data: PCI 0x04, then the answer. */
@@ -136,7 +136,7 @@ TEST_CASE(answer_of_the_manager_reaches_the_bus)
     /* Confirmation: driver -> CAN interface -> router -> transport layer -> manager. */
     Dcm_Stub_Run(10U);
     CHECK(Dcm_Stub_TxConfirmationCount() == 1U);
-    CHECK(Dcm_Stub_TxConfirmation(0).SduId == DCM_TX_SDU_DIAG_RESP);
+    CHECK(Dcm_Stub_TxConfirmation(0).SduId == DCM_TX_SDU_DIAG_RESPONSE);
     CHECK(Dcm_Stub_TxConfirmation(0).Result == (int)E_OK);
 }
 
@@ -159,7 +159,7 @@ TEST_CASE(transmit_with_null_data_reports_error)
     Det_ErrorType error;
 
     setup();
-    CHECK(PduR_DcmTransmit(DCM_TX_SDU_DIAG_RESP, NULL_PTR) == E_NOT_OK);
+    CHECK(PduR_DcmTransmit(DCM_TX_SDU_DIAG_RESPONSE, NULL_PTR) == E_NOT_OK);
     CHECK(Det_GetLastError(&error) == E_OK);
     CHECK(error.ErrorId == PDUR_E_PARAM_POINTER);
 }
@@ -180,9 +180,9 @@ TEST_CASE(table_with_duplicate_key_is_refused)
 {
     const PduR_RouteType routes[3U] =
     {
-        { PDUR_SOURCE_CANIF_RX, CANIF_RX_DIAG_PHYS_REQUEST, CANTP_RX_SDU_DIAG_PHYS, PDUR_DEST_CANTP },
-        { PDUR_SOURCE_CANIF_RX, CANIF_RX_DIAG_FUNC_REQUEST, CANTP_RX_SDU_DIAG_FUNC, PDUR_DEST_CANTP },
-        { PDUR_SOURCE_CANIF_RX, CANIF_RX_DIAG_PHYS_REQUEST, CANTP_RX_SDU_DIAG_FUNC, PDUR_DEST_CANTP }
+        { PDUR_SOURCE_CANIF_RX, CANIF_RX_PDU_DIAG_REQUEST_PHYSICAL, CANTP_RX_SDU_DIAG_REQUEST_PHYSICAL, PDUR_DEST_CANTP },
+        { PDUR_SOURCE_CANIF_RX, CANIF_RX_PDU_DIAG_REQUEST_FUNCTIONAL, CANTP_RX_SDU_DIAG_REQUEST_FUNCTIONAL, PDUR_DEST_CANTP },
+        { PDUR_SOURCE_CANIF_RX, CANIF_RX_PDU_DIAG_REQUEST_PHYSICAL, CANTP_RX_SDU_DIAG_REQUEST_FUNCTIONAL, PDUR_DEST_CANTP }
     };
     const PduR_ConfigType duplicate = { 3U, routes };
     const unsigned char request[4] = {0x03U, 0x22U, 0xF1U, 0x90U};
@@ -196,9 +196,9 @@ TEST_CASE(table_with_duplicate_key_is_refused)
     CHECK(error.ErrorId == PDUR_E_INIT_FAILED);
     /* The previous table stays active, so the physical request still reaches its PDU. */
     fillInfo(&info, request, 4U);
-    PduR_CanIfRxIndication(CANIF_RX_DIAG_PHYS_REQUEST, &info);
+    PduR_CanIfRxIndication(CANIF_RX_PDU_DIAG_REQUEST_PHYSICAL, &info);
     CHECK(Dcm_Stub_RxIndicationCount() == 1U);
-    CHECK(Dcm_Stub_RxIndication(0).SduId == DCM_RX_SDU_DIAG_PHYS);
+    CHECK(Dcm_Stub_RxIndication(0).SduId == DCM_RX_SDU_DIAG_REQUEST_PHYSICAL);
 }
 
 TEST_LIST(PduR,

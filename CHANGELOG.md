@@ -16,3 +16,4 @@
 - `PduR`：以（来源模块、源 PDU 标识）为键的单张路由表，连接 `CanIf`、`CanTp` 与 `Dcm` 之间五个方向的收发与确认。
 - 主机测试：`test_canif.c`、`test_pdur.c`；`test_cantp.c` 改为经真实的 `CanIf`、`PduR` 和主机驱动运行，不再使用 CanIf、PduR 桩；新增 `Dcm_Stub`（模拟诊断管理器）和 `CanSm_Stub`（记录状态管理器收到的通知）。
 - 测试配置样板：`test/config/Can_Cfg.{h,c}`、`CanIf_Cfg.{h,c}`、`PduR_Cfg.{h,c}`、`Dcm_Cfg.h`。
+- 配置目录可选：CMake 变量 `CHASSIS_CONFIG_DIR` 指定主机测试所用的 `<Module>_Cfg` 目录（默认 `test/config/`）；`tools/joint-build.rkt` 用 casting 生成的配置跑一遍生成、构建和测试。测试与样板配置里的宏名改为 casting 生成的名字（`CANIF_RX_PDU_DIAG_REQUEST_PHYSICAL`、`CANTP_RX_SDU_DIAG_REQUEST_PHYSICAL`、`DCM_RX_SDU_DIAG_REQUEST_PHYSICAL` 等）。

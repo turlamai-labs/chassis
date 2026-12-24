@@ -74,7 +74,7 @@ TEST_CASE(started_controller_takes_frame_with_configured_handle)
 
     setup();
     fillInfo(&info, bytes, 4U);
-    CHECK(CanIf_Transmit(CANIF_TX_DIAG_RESPONSE, &info) == E_OK);
+    CHECK(CanIf_Transmit(CANIF_TX_PDU_DIAG_RESPONSE, &info) == E_OK);
     CHECK(Can_Host_FrameCount() == 1U);
     CHECK(Can_Host_GetFrame(0)->Valid != 0U);
     CHECK(Can_Host_GetFrame(0)->ControllerId == CANIF_CONTROLLER_CANC);
@@ -97,7 +97,7 @@ TEST_CASE(stopped_controller_refuses_frame)
     CHECK(CanIf_GetControllerMode(CANIF_CONTROLLER_CANC, &mode) == E_OK);
     CHECK(mode == CANIF_CS_STOPPED);
     fillInfo(&info, bytes, 2U);
-    CHECK(CanIf_Transmit(CANIF_TX_DIAG_RESPONSE, &info) == E_NOT_OK);
+    CHECK(CanIf_Transmit(CANIF_TX_PDU_DIAG_RESPONSE, &info) == E_NOT_OK);
     CHECK(Can_Host_FrameCount() == 0U);
 }
 
@@ -109,7 +109,7 @@ TEST_CASE(busy_driver_refuses_frame_without_error)
     setup();
     Can_Host_RejectWrite(1);
     fillInfo(&info, bytes, 2U);
-    CHECK(CanIf_Transmit(CANIF_TX_DIAG_RESPONSE, &info) == E_NOT_OK);
+    CHECK(CanIf_Transmit(CANIF_TX_PDU_DIAG_RESPONSE, &info) == E_NOT_OK);
     CHECK(Can_Host_FrameCount() == 0U);
     Can_Host_RejectWrite(0);
 }
@@ -122,9 +122,9 @@ TEST_CASE(rejected_frame_is_accepted_again_later)
     setup();
     Can_Host_RejectWrite(1);
     fillInfo(&info, bytes, 2U);
-    CHECK(CanIf_Transmit(CANIF_TX_DIAG_RESPONSE, &info) == E_NOT_OK);
+    CHECK(CanIf_Transmit(CANIF_TX_PDU_DIAG_RESPONSE, &info) == E_NOT_OK);
     Can_Host_RejectWrite(0);
-    CHECK(CanIf_Transmit(CANIF_TX_DIAG_RESPONSE, &info) == E_OK);
+    CHECK(CanIf_Transmit(CANIF_TX_PDU_DIAG_RESPONSE, &info) == E_OK);
     CHECK(Can_Host_FrameCount() == 1U);
 }
 
@@ -152,7 +152,7 @@ TEST_CASE(transmit_with_null_data_reports_error)
     setup();
     info.SduDataPtr = NULL_PTR;
     info.SduLength = 2U;
-    CHECK(CanIf_Transmit(CANIF_TX_DIAG_RESPONSE, &info) == E_NOT_OK);
+    CHECK(CanIf_Transmit(CANIF_TX_PDU_DIAG_RESPONSE, &info) == E_NOT_OK);
     CHECK(Det_GetLastError(&error) == E_OK);
     CHECK(error.ErrorId == CANIF_E_PARAM_POINTER);
 }
@@ -165,7 +165,7 @@ TEST_CASE(received_request_frame_reaches_upper_layer)
     Can_Host_InjectRx(CANIF_CONTROLLER_CANC, CAN_HRH_DIAG, RX_PHYS, request, 4U);
     Dcm_Stub_Run(10U);
     CHECK(Dcm_Stub_RxIndicationCount() == 1U);
-    CHECK(Dcm_Stub_RxIndication(0).SduId == DCM_RX_SDU_DIAG_PHYS);
+    CHECK(Dcm_Stub_RxIndication(0).SduId == DCM_RX_SDU_DIAG_REQUEST_PHYSICAL);
     CHECK(Dcm_Stub_RxIndication(0).Result == (int)E_OK);
     CHECK(Dcm_Stub_RxLength() == 3U);
     CHECK(RxCatch[0] == 0x22U);
@@ -201,10 +201,10 @@ TEST_CASE(bus_off_stops_controller_and_informs_state_manager)
     CHECK(CanIf_GetControllerMode(CANIF_CONTROLLER_CANC, &mode) == E_OK);
     CHECK(mode == CANIF_CS_STOPPED);
     fillInfo(&info, bytes, 2U);
-    CHECK(CanIf_Transmit(CANIF_TX_DIAG_RESPONSE, &info) == E_NOT_OK);
+    CHECK(CanIf_Transmit(CANIF_TX_PDU_DIAG_RESPONSE, &info) == E_NOT_OK);
     /* The state manager restarts the controller and traffic flows again. */
     CHECK(CanIf_SetControllerMode(CANIF_CONTROLLER_CANC, CANIF_CS_STARTED) == E_OK);
-    CHECK(CanIf_Transmit(CANIF_TX_DIAG_RESPONSE, &info) == E_OK);
+    CHECK(CanIf_Transmit(CANIF_TX_PDU_DIAG_RESPONSE, &info) == E_OK);
     CHECK(Can_Host_FrameCount() == 1U);
 }
 
@@ -320,7 +320,7 @@ TEST_CASE(confirmations_are_forwarded_to_router)
 
     setup();
     fillInfo(&info, bytes, 2U);
-    CHECK(CanIf_Transmit(CANIF_TX_DIAG_RESPONSE, &info) == E_OK);
+    CHECK(CanIf_Transmit(CANIF_TX_PDU_DIAG_RESPONSE, &info) == E_OK);
     Can_Host_Process();
     CHECK(Can_Host_QueuedCount(CANIF_CONTROLLER_CANC) == 0U);
     /* The confirmation arrives at the transport layer, which is idle and therefore reports nothing upwards. */

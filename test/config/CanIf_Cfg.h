@@ -19,9 +19,9 @@
 #define CANIF_CONTROLLER_COUNT         (1U)
 
 /* Identifiers of the PDUs towards the PDU router. */
-#define CANIF_RX_DIAG_PHYS_REQUEST     (0U)
-#define CANIF_RX_DIAG_FUNC_REQUEST     (1U)
-#define CANIF_TX_DIAG_RESPONSE         (2U)
+#define CANIF_RX_PDU_DIAG_REQUEST_PHYSICAL     (0U)
+#define CANIF_RX_PDU_DIAG_REQUEST_FUNCTIONAL     (1U)
+#define CANIF_TX_PDU_DIAG_RESPONSE         (2U)
 
 /* Controller of the ECU. */
 #define CANIF_CONTROLLER_CANC          (0U)
