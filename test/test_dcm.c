@@ -1285,6 +1285,187 @@ TEST_CASE(authentication_checks_its_configuration_at_init)
 }
 
 
+/* ---- 0x27 sub-functions 0x07 / 0x08: proof of ownership in one round trip ---- */
+/* Requests the challenge; returns 0 and the challenge on a positive answer. */
+static uint8 requestZeroRoundTrip(unsigned char * Challenge)
+{
+    static const unsigned char request[4] = {0x27U, 0x07U, 0x00U, 0x00U};
+    unsigned char response[64];
+    uint32 responseLength = 0U;
+    uint8 nrc;
+    unsigned int i;
+
+    nrc = dsp(request, 4U, response, &responseLength);
+    if (nrc == 0U)
+    {
+        CHECK(response[0] == 0x67U);
+        CHECK(response[1] == 0x07U);
+        CHECK((response[2] == 0U) && (response[3] == 0U));
+        CHECK(responseLength == (uint32)(4U + CRYPTO_SHA256_DIGEST_SIZE));
+        for (i = 0U; i < CRYPTO_SHA256_DIGEST_SIZE; i++)
+        {
+            Challenge[i] = response[4U + i];
+        }
+    }
+    return nrc;
+}
+/* Signs the challenge and the certificate the way a tester does. */
+static void signZeroRoundTrip(const unsigned char * Challenge, unsigned char * Proof)
+{
+    unsigned char digest[CRYPTO_SHA256_DIGEST_SIZE];
+    CHECK(Crypto_HashStart() == E_OK);
+    CHECK(Crypto_HashUpdate((const unsigned char *)"CHASPOO", 7U) == E_OK);
+    CHECK(Crypto_HashUpdate(Challenge, CRYPTO_SHA256_DIGEST_SIZE) == E_OK);
+    CHECK(Crypto_HashUpdate(Certificate, SEC_CERT_SIZE) == E_OK);
+    CHECK(Crypto_HashFinish(digest) == E_OK);
+    CHECK(Crypto_EcdsaSign(DL_KEY_PRIVATE, digest, Proof) == E_OK);
+}
+/* Sends the certificate and the proof. */
+static uint8 sendZeroRoundTrip(const unsigned char * Proof, uint8 SubFunction)
+{
+    unsigned char request[4U + SEC_CERT_SIZE + CRYPTO_ECDSA_SIGNATURE_LENGTH];
+    unsigned char response[8];
+    uint32 responseLength = 0U;
+    uint8 nrc;
+
+    request[0] = 0x27U;
+    request[1] = SubFunction;
+    request[2] = 0x00U;
+    request[3] = 0x00U;
+    memcpy(&request[4], Certificate, SEC_CERT_SIZE);
+    memcpy(&request[4U + SEC_CERT_SIZE], Proof, CRYPTO_ECDSA_SIGNATURE_LENGTH);
+    nrc = dsp(request, (unsigned int)sizeof(request), response, &responseLength);
+    if (nrc == 0U)
+    {
+        CHECK(response[0] == 0x67U);
+        CHECK(response[1] == 0x08U);
+        CHECK(responseLength == 2U);
+    }
+    return nrc;
+}
+
+TEST_CASE(security_access_zero_round_trip_proof_grants_the_level)
+{
+    unsigned char challenge[CRYPTO_SHA256_DIGEST_SIZE];
+    unsigned char proof[CRYPTO_ECDSA_SIGNATURE_LENGTH];
+    unsigned char maxBlock = 0U;
+    static const unsigned char programming[2] = {0x10U, 0x02U};
+    unsigned char response[64];
+    uint32 responseLength = 0U;
+    setupAuth();
+    CHECK(dsp(programming, 2U, response, &responseLength) == 0U);
+    CHECK(requestZeroRoundTrip(challenge) == 0U);
+    CHECK(Dcm_AuthPending == 1U);
+    CHECK(Dcm_Security == 0U);
+    signZeroRoundTrip(challenge, proof);
+    CHECK(sendZeroRoundTrip(proof, 0x08U) == 0U);
+    CHECK(Dcm_Security == 1U);
+    CHECK(Dcm_AuthPending == 0U);
+    CHECK(Dcm_WrongKeys == 0U);
+    /* The level opens the services that need it. */
+    CHECK(requestDownload(DL_ADDRESS, DL_BLOCK, &maxBlock) == 0U);
+}
+
+TEST_CASE(security_access_zero_round_trip_proof_is_bound_to_the_challenge)
+{
+    unsigned char challenge[CRYPTO_SHA256_DIGEST_SIZE];
+    unsigned char other[CRYPTO_SHA256_DIGEST_SIZE];
+    unsigned char proof[CRYPTO_ECDSA_SIGNATURE_LENGTH];
+    unsigned char request[4U + SEC_CERT_SIZE + CRYPTO_ECDSA_SIGNATURE_LENGTH];
+    unsigned char response[64];
+    uint32 responseLength = 0U;
+    setupAuth();
+    CHECK(requestZeroRoundTrip(challenge) == 0U);
+    /* The proof of another challenge counts as a wrong key. */
+    memcpy(other, challenge, CRYPTO_SHA256_DIGEST_SIZE);
+    other[0] ^= 0xFFU;
+    signZeroRoundTrip(other, proof);
+    CHECK(sendZeroRoundTrip(proof, 0x08U) == DCM_NRC_INVALID_KEY);
+    CHECK(Dcm_Security == 0U);
+    CHECK(Dcm_AuthPending == 0U);
+    /* The right proof cannot reuse the challenge either. */
+    signZeroRoundTrip(challenge, proof);
+    CHECK(sendZeroRoundTrip(proof, 0x08U) == DCM_NRC_REQUEST_SEQUENCE_ERROR);
+    /* A changed certificate is refused with the proof. */
+    CHECK(requestZeroRoundTrip(challenge) == 0U);
+    signZeroRoundTrip(challenge, proof);
+    request[0] = 0x27U;
+    request[1] = 0x08U;
+    request[2] = 0x00U;
+    request[3] = 0x00U;
+    memcpy(&request[4], Certificate, SEC_CERT_SIZE);
+    request[4U + 40U] ^= 0xFFU;
+    memcpy(&request[4U + SEC_CERT_SIZE], proof, CRYPTO_ECDSA_SIGNATURE_LENGTH);
+    CHECK(dsp(request, (unsigned int)sizeof(request), response, &responseLength) == DCM_NRC_INVALID_KEY);
+    /* A wrong length and a proof without a challenge. */
+    CHECK(dsp(request, (unsigned int)sizeof(request) - 1U, response, &responseLength) == DCM_NRC_INCORRECT_MESSAGE_LENGTH);
+    CHECK(dsp(request, (unsigned int)sizeof(request), response, &responseLength) == DCM_NRC_REQUEST_SEQUENCE_ERROR);
+    /* An unknown algorithm ends the challenge without counting. */
+    CHECK(requestZeroRoundTrip(challenge) == 0U);
+    signZeroRoundTrip(challenge, proof);
+    memcpy(&request[4], Certificate, SEC_CERT_SIZE);
+    memcpy(&request[4U + SEC_CERT_SIZE], proof, CRYPTO_ECDSA_SIGNATURE_LENGTH);
+    request[3] = 0x01U;
+    CHECK(dsp(request, (unsigned int)sizeof(request), response, &responseLength) == DCM_NRC_REQUEST_OUT_OF_RANGE);
+    CHECK(Dcm_AuthPending == 0U);
+    CHECK(Dcm_WrongKeys == 2U);
+}
+
+TEST_CASE(security_access_zero_round_trip_proof_may_be_suppressed)
+{
+    unsigned char challenge[CRYPTO_SHA256_DIGEST_SIZE];
+    unsigned char proof[CRYPTO_ECDSA_SIGNATURE_LENGTH];
+    unsigned char request[4] = {0x27U, 0x87U, 0x00U, 0x00U};
+    unsigned char response[64];
+    uint32 responseLength = 0U;
+    setupAuth();
+    CHECK(dsp(request, 4U, response, &responseLength) == DCM_NRC_NO_RESPONSE);
+    CHECK(Dcm_AuthPending == 1U);
+    memcpy(challenge, Dcm_AuthChallenge, CRYPTO_SHA256_DIGEST_SIZE);
+    signZeroRoundTrip(challenge, proof);
+    CHECK(sendZeroRoundTrip(proof, 0x88U) == DCM_NRC_NO_RESPONSE);
+    CHECK(Dcm_Security == 1U);
+    CHECK(Dcm_AuthPending == 0U);
+}
+
+TEST_CASE(security_access_zero_round_trip_counts_failed_proofs)
+{
+    Dcm_ConfigType config = Dcm_Configuration;
+    unsigned char challenge[CRYPTO_SHA256_DIGEST_SIZE];
+    unsigned char other[CRYPTO_SHA256_DIGEST_SIZE];
+    unsigned char proof[CRYPTO_ECDSA_SIGNATURE_LENGTH];
+    setupAuth();
+    config.DcmSecurityAttemptsMax = 2U;
+    Dcm_Init(&config);
+    CHECK(requestZeroRoundTrip(challenge) == 0U);
+    memcpy(other, challenge, CRYPTO_SHA256_DIGEST_SIZE);
+    other[0] ^= 0xFFU;
+    signZeroRoundTrip(other, proof);
+    CHECK(sendZeroRoundTrip(proof, 0x08U) == DCM_NRC_INVALID_KEY);
+    CHECK(requestZeroRoundTrip(challenge) == 0U);
+    CHECK(sendZeroRoundTrip(proof, 0x08U) == DCM_NRC_EXCEEDED_ATTEMPTS);
+    /* The lock also closes the request of a challenge. */
+    CHECK(requestZeroRoundTrip(challenge) == DCM_NRC_EXCEEDED_ATTEMPTS);
+}
+
+TEST_CASE(security_access_zero_round_trip_needs_the_auth_level)
+{
+    Dcm_ConfigType config = Dcm_Configuration;
+    unsigned char request[4] = {0x27U, 0x07U, 0x00U, 0x00U};
+    unsigned char response[64];
+    uint32 responseLength = 0U;
+    setupAuth();
+    config.DcmAuthLevel = 0U;
+    Dcm_Init(&config);
+    CHECK(dsp(request, 4U, response, &responseLength) == DCM_NRC_SUBFUNCTION_NOT_SUPPORTED);
+    request[1] = 0x08U;
+    CHECK(dsp(request, 4U, response, &responseLength) == DCM_NRC_SUBFUNCTION_NOT_SUPPORTED);
+    /* The sub-functions of the seed and key are still there. */
+    request[1] = 0x01U;
+    CHECK(dsp(request, 2U, response, &responseLength) == 0U);
+    CHECK(response[0] == 0x67U);
+}
+
 TEST_LIST(Dcm,
     TEST_ENTRY(service_before_init_reports_uninit),
     TEST_ENTRY(buffer_busy_during_reception),
@@ -1336,5 +1517,10 @@ TEST_LIST(Dcm,
     TEST_ENTRY(authentication_rejects_a_certificate_that_does_not_fit),
     TEST_ENTRY(de_authentication_drops_the_level_and_the_challenge),
     TEST_ENTRY(authentication_rejects_unknown_sub_functions),
-    TEST_ENTRY(authentication_checks_its_configuration_at_init)
+    TEST_ENTRY(authentication_checks_its_configuration_at_init),
+    TEST_ENTRY(security_access_zero_round_trip_proof_grants_the_level),
+    TEST_ENTRY(security_access_zero_round_trip_proof_is_bound_to_the_challenge),
+    TEST_ENTRY(security_access_zero_round_trip_proof_may_be_suppressed),
+    TEST_ENTRY(security_access_zero_round_trip_counts_failed_proofs),
+    TEST_ENTRY(security_access_zero_round_trip_needs_the_auth_level)
 );
