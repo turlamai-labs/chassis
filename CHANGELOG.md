@@ -9,6 +9,8 @@
 - 主机测试的 `Dcm_Cfg.c`、`Dcm_Cfg.h` 改为 `casting`（0.6.2）由 `test/config/dcm.rkt` 生成的输出，不再手写；生成命令写在 `dcm.rkt` 的头注释里。
 
 ### Added
+- `FBL` 引导加载程序（`src/boot/Fbl`）：应用镜像 = 64 字节头 + 负载 + 64 字节 ECDSA P-256 签名（r‖s），签名覆盖 SHA-256(头‖负载)；`Fbl_Init` 校验槽配置，`Fbl_VerifyImage` 先查头（魔数、格式版本、长度在槽内、完整标志、安全版本不低于项目回调给出的最小版本）再分块哈希并经 `Crypto_EcdsaVerify` 验签，结果记在槽里（`Fbl_GetImageState`、`Fbl_GetVerifyResult`），`Fbl_StartApplication` 只启动验证通过的槽，第一个槽损坏时回退到第二个槽。镜像格式见 `docs/architecture.md`。主机测试 `test_fbl.c`。
+- `Crypto` 的 ECDSA P-256（`Crypto_EcdsaSign`、`Crypto_EcdsaVerify`，SID 0x13/0x14）：私钥 32 字节、公钥 64 字节（x‖y）、签名 64 字节（r‖s），用途位 `CRYPTO_KEY_USAGE_SIGNATURE_GENERATE`/`CRYPTO_KEY_USAGE_SIGNATURE_VERIFY`，验签失败报告 `CRYPTO_E_VERIFY_FAILED`。主机参考引擎 `ports/host/Crypto_Sw_P256.c`（Montgomery 域乘法、Jacobian 坐标、Fermat 求逆、nonce 取自 `Crypto_Sw_Random`），按 RFC 6979 A.2.5 的向量测试。
 - `IdsM` 入侵检测管理器（`src/security/IdsM`）：五张规则表（控制器 bus-off、非预期帧、接收 PDU 限流、0x27 密钥失败、SecOC 校验失败），每条规则写一个窗口内允许的次数和窗口长度（以 `IdsM_MainFunction` 计）；达到上限产生一个事件并重新开始窗口，安静的窗口清零。事件格式（种类、规则、计数、限定值）与 `powertrain` 的 `IdsM` 相同，交给配置里的项目反应函数，`IdsM_GetLastEvent` 读取最近一次事件。`CanIf`（bus-off、无接收 PDU 的帧、每帧接收）、`Dcm`（0x27 密钥比对）、`SecOC`（校验结果）已接入传感器；未初始化时传感器静默忽略。主机测试 `test_idsm.c`。
 - `Crypto` 密码服务（`src/security/Crypto`）：服务层管密钥槽与规则，算法由可替换的引擎函数表提供（AES-128-CBC/CMAC/GCM、SHA-256 一次与分段、HMAC-SHA-256、随机数）；密钥槽的六个操作（导入、生成、复制、导出、擦除、查询）、用途位、恒定时间的截断标签比较、`Crypto_KeyDerive`（HMAC-SHA-256 派生）、代数计数；开发错误经 `Det` 报告。接口与 `powertrain` 的 AP 侧约定相同。主机参考引擎 `ports/host/Crypto_Sw.c`（纯 C，按 FIPS-197、FIPS 180-4、SP 800-38A、RFC 4493、RFC 4231、NIST GCM 向量测试），常量表由 `tools/crypto-tables.rkt` 重算核对并进入 CI。主机测试 `test_crypto.c`。
 

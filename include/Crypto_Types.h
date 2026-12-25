@@ -32,6 +32,12 @@
 #define CRYPTO_AES_KEY_LENGTH             (16U)
 /* Longest IV accepted for GCM. */
 #define CRYPTO_GCM_IV_MAX_SIZE             (16U)
+/* Bytes of an ECDSA P-256 private key. */
+#define CRYPTO_ECDSA_PRIVATE_KEY_LENGTH    (32U)
+/* Bytes of an ECDSA P-256 public key: the x and y coordinates. */
+#define CRYPTO_ECDSA_PUBLIC_KEY_LENGTH     (64U)
+/* Bytes of an ECDSA P-256 signature: the r and s values. */
+#define CRYPTO_ECDSA_SIGNATURE_LENGTH      (64U)
 
 /* Bits of the permitted uses of a key; several may be set at once. */
 #define CRYPTO_KEY_USAGE_ENCRYPT           (0x01U)  /* Symmetric encryption, GCM included. */
@@ -40,6 +46,8 @@
 #define CRYPTO_KEY_USAGE_MAC_VERIFY        (0x08U)  /* CMAC and HMAC verification. */
 #define CRYPTO_KEY_USAGE_EXPORT            (0x10U)  /* The key may leave the service. */
 #define CRYPTO_KEY_USAGE_DERIVE            (0x20U)  /* The key may be used as a master key. */
+#define CRYPTO_KEY_USAGE_SIGNATURE_GENERATE (0x40U) /* ECDSA signing with a private key. */
+#define CRYPTO_KEY_USAGE_SIGNATURE_VERIFY  (0x80U)  /* ECDSA verification with a public key. */
 
 /* Origin of the key material in a slot. */
 #define CRYPTO_KEY_ORIGIN_NONE             (0U)     /* The slot is empty. */
@@ -140,6 +148,32 @@ typedef Std_ReturnType (*Crypto_HmacSha256Type)(const uint8 * Key, uint16 KeyLen
 typedef Std_ReturnType (*Crypto_RandomType)(uint8 * Output, uint16 Length);
 
 /**
+ * @brief Engine callback: ECDSA over P-256, signing.
+ * @description The nonce comes from the engine; it must be unpredictable
+ *   and never reused with a key. The signature is r followed by s, both
+ *   big-endian.
+ * @param[in] Key 32-byte private key.
+ * @param[in] Digest 32-byte hash of the message.
+ * @param[out] Signature 64-byte signature.
+ * @return E_OK, E_NOT_OK when the engine fails.
+ */
+typedef Std_ReturnType (*Crypto_EcdsaSignType)(const uint8 Key[CRYPTO_ECDSA_PRIVATE_KEY_LENGTH],
+                                                const uint8 Digest[CRYPTO_SHA256_DIGEST_SIZE],
+                                                uint8 Signature[CRYPTO_ECDSA_SIGNATURE_LENGTH]);
+
+/**
+ * @brief Engine callback: ECDSA over P-256, verification.
+ * @param[in] Key 64-byte public key, x then y.
+ * @param[in] Digest 32-byte hash of the message.
+ * @param[in] Signature 64-byte signature, r then s.
+ * @return E_OK when the signature is valid, E_NOT_OK otherwise (also when
+ *   the key is not a point of the curve).
+ */
+typedef Std_ReturnType (*Crypto_EcdsaVerifyType)(const uint8 Key[CRYPTO_ECDSA_PUBLIC_KEY_LENGTH],
+                                                 const uint8 Digest[CRYPTO_SHA256_DIGEST_SIZE],
+                                                 const uint8 Signature[CRYPTO_ECDSA_SIGNATURE_LENGTH]);
+
+/**
  * @brief Algorithms of the project port. Functions that are NULL_PTR are not
  *   available and the service reports CRYPTO_E_NOT_SUPPORTED for them.
  * @description ContextSize is the workspace the service reserves for the
@@ -157,6 +191,8 @@ typedef struct
     Crypto_Sha256FinishType Sha256Finish; /* SHA-256 end. */
     Crypto_HmacSha256Type HmacSha256;   /* HMAC-SHA-256. */
     Crypto_RandomType Random;       /* Random bytes. */
+    Crypto_EcdsaSignType EcdsaSign;     /* ECDSA P-256 signing. */
+    Crypto_EcdsaVerifyType EcdsaVerify; /* ECDSA P-256 verification. */
 } Crypto_EngineType;
 
 #endif /* CRYPTO_TYPES_H */

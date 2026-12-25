@@ -17,8 +17,8 @@
 /* Key slots of the service. */
 #define CRYPTO_KEY_SLOT_MAX                 (4U)
 
-/* Longest key a slot can hold, 16 bytes for AES-128. */
-#define CRYPTO_KEY_LENGTH_MAX              (16U)
+/* Longest key a slot can hold: an ECDSA public key is the longest key of the service. */
+#define CRYPTO_KEY_LENGTH_MAX              (64U)
 
 /* Workspace reserved for the engine, the size of the SHA-256 context. */
 #define CRYPTO_ENGINE_CONTEXT_SIZE        (112U)
