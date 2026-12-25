@@ -148,6 +148,18 @@ uint8 Dcm_Cbk_Stub_LastIoControl(uint16 * did, const uint8 ** state, uint32 * le
  */
 Std_ReturnType Dcm_Cbk_Stub_WriteSecret(uint16 did, const uint8 * data, uint32 length);
 
+/**
+ * @brief Set the time the get time callback reports.
+ * @param[in] UnixTime Seconds since 1970.
+ */
+void Dcm_Cbk_Stub_SetTime(uint32 UnixTime);
+
+/**
+ * @brief Let the get time callback report no time.
+ * @param[in] refuse Non-zero to fail.
+ */
+void Dcm_Cbk_Stub_RefuseTime(int refuse);
+
 #endif /* DCM_CBK_STUB_H */
 
 /**

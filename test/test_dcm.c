@@ -33,6 +33,7 @@
 #include "Crypto.h"
 #include "Crypto_Sw.h"
 #include "Fbl.h"
+#include "SecCert.h"
 #include "Dcm_Internal.h"
 
 #define RX_PHYS          (0x7E1U)
@@ -1058,6 +1059,232 @@ TEST_CASE(download_protection_is_checked_at_init)
     CHECK(error.Valid == STD_FALSE);
 }
 
+/* ---- 0x29 Authentication ---- */
+static unsigned char Certificate[SEC_CERT_SIZE];
+static void setupAuth(void)
+{
+    setupDownload();
+    Dcm_Cbk_Stub_RefuseTime(0);
+    Dcm_Cbk_Stub_SetTime(1500U);
+    SecCert_BuildHeader(Certificate, SEC_CERT_ROLE_TESTER, 7U, 1000U, 2000U, EcdsaPublic);
+    CHECK(SecCert_Sign(Certificate, DL_KEY_PRIVATE) == E_OK);
+}
+/* Sends the certificate; returns 0 and the challenge on a positive answer. */
+static uint8 sendCertificate(unsigned char * Challenge)
+{
+    unsigned char request[4U + SEC_CERT_SIZE];
+    unsigned char response[64];
+    uint32 responseLength = 0U;
+    uint8 nrc;
+    unsigned int i;
+
+    request[0] = 0x29U;
+    request[1] = 0x01U;
+    request[2] = 0x00U;
+    request[3] = 0x00U;
+    memcpy(&request[4], Certificate, SEC_CERT_SIZE);
+    nrc = dsp(request, (unsigned int)sizeof(request), response, &responseLength);
+    if (nrc == 0U)
+    {
+            CHECK(response[0] == 0x69U);
+        CHECK(response[1] == 0x01U);
+        CHECK(response[5] == (unsigned char)CRYPTO_SHA256_DIGEST_SIZE);
+        CHECK(responseLength == (uint32)(6U + CRYPTO_SHA256_DIGEST_SIZE));
+        for (i = 0U; i < CRYPTO_SHA256_DIGEST_SIZE; i++)
+        {
+            Challenge[i] = response[6U + i];
+        }
+    }
+    return nrc;
+}
+/* Signs the challenge the way a tester does. */
+static void signChallenge(const unsigned char * Challenge, unsigned char * Proof)
+{
+    unsigned char digest[CRYPTO_SHA256_DIGEST_SIZE];
+    CHECK(Crypto_HashStart() == E_OK);
+    CHECK(Crypto_HashUpdate((const unsigned char *)"CHASPOO", 7U) == E_OK);
+    CHECK(Crypto_HashUpdate(Challenge, CRYPTO_SHA256_DIGEST_SIZE) == E_OK);
+    CHECK(Crypto_HashFinish(digest) == E_OK);
+    CHECK(Crypto_EcdsaSign(DL_KEY_PRIVATE, digest, Proof) == E_OK);
+}
+/* Sends the proof of ownership. */
+static uint8 sendProof(const unsigned char * Proof)
+{
+    unsigned char request[4U + CRYPTO_ECDSA_SIGNATURE_LENGTH];
+    unsigned char response[8];
+    uint32 responseLength = 0U;
+    uint8 nrc;
+    request[0] = 0x29U;
+    request[1] = 0x03U;
+    request[2] = 0x00U;
+    request[3] = 0x00U;
+    memcpy(&request[4], Proof, CRYPTO_ECDSA_SIGNATURE_LENGTH);
+    nrc = dsp(request, (unsigned int)sizeof(request), response, &responseLength);
+    if (nrc == 0U)
+    {
+        CHECK(response[0] == 0x69U);
+        CHECK(response[1] == 0x03U);
+        CHECK(responseLength == 2U);
+    }
+    return nrc;
+}
+
+TEST_CASE(authentication_grants_the_level_with_a_certificate_and_a_proof)
+{
+    unsigned char challenge[CRYPTO_SHA256_DIGEST_SIZE];
+    unsigned char proof[CRYPTO_ECDSA_SIGNATURE_LENGTH];
+    static const unsigned char programming[2] = {0x10U, 0x02U};
+    unsigned char response[64];
+    unsigned char maxBlock = 0U;
+    uint32 responseLength = 0U;
+    setupAuth();
+    CHECK(dsp(programming, 2U, response, &responseLength) == 0U);
+    CHECK(Dcm_Security == 0U);
+    CHECK(sendCertificate(challenge) == 0U);
+    CHECK(Dcm_AuthPending == 1U);
+    CHECK(Dcm_Security == 0U);
+    signChallenge(challenge, proof);
+    CHECK(sendProof(proof) == 0U);
+    CHECK(Dcm_Security == 1U);
+    CHECK(Dcm_AuthPending == 0U);
+    /* The level opens the services that need it. */
+    CHECK(requestDownload(DL_ADDRESS, DL_BLOCK, &maxBlock) == 0U);
+}
+
+TEST_CASE(authentication_challenge_is_single_use)
+{
+    unsigned char challenge[CRYPTO_SHA256_DIGEST_SIZE];
+    unsigned char proof[CRYPTO_ECDSA_SIGNATURE_LENGTH];
+    setupAuth();
+    CHECK(sendCertificate(challenge) == 0U);
+    /* The proof of another challenge is refused. */
+    challenge[0] ^= 0xFFU;
+    signChallenge(challenge, proof);
+    CHECK(sendProof(proof) == DCM_NRC_SECURITY_ACCESS_DENIED);
+    CHECK(Dcm_Security == 0U);
+    CHECK(Dcm_AuthPending == 0U);
+    /* Even the right proof cannot reuse the challenge. */
+    CHECK(sendProof(proof) == DCM_NRC_REQUEST_SEQUENCE_ERROR);
+    CHECK(Dcm_Security == 0U);
+}
+
+TEST_CASE(authentication_locks_after_too_many_bad_proofs)
+{
+    Dcm_ConfigType config = Dcm_Configuration;
+    unsigned char challenge[CRYPTO_SHA256_DIGEST_SIZE];
+    unsigned char wrong[CRYPTO_SHA256_DIGEST_SIZE];
+    unsigned char proof[CRYPTO_ECDSA_SIGNATURE_LENGTH];
+    unsigned int i;
+    setupAuth();
+    config.DcmSecurityAttemptsMax = 2U;
+    Dcm_Init(&config);
+    for (i = 0U; i < 2U; i++)
+    {
+        CHECK(sendCertificate(challenge) == 0U);
+        memcpy(wrong, challenge, CRYPTO_SHA256_DIGEST_SIZE);
+        wrong[0] ^= 0xFFU;
+        signChallenge(wrong, proof);
+        /* The proof that reaches the limit answers with the lock. */
+        CHECK(sendProof(proof) == ((i == 0U) ? DCM_NRC_SECURITY_ACCESS_DENIED : DCM_NRC_EXCEEDED_ATTEMPTS));
+    }
+    CHECK(sendCertificate(challenge) == DCM_NRC_EXCEEDED_ATTEMPTS);
+    signChallenge(challenge, proof);
+    CHECK(sendProof(proof) == DCM_NRC_EXCEEDED_ATTEMPTS);
+}
+
+TEST_CASE(authentication_rejects_a_certificate_that_does_not_fit)
+{
+    unsigned char request[4U + SEC_CERT_SIZE];
+    unsigned char response[64];
+    uint32 responseLength = 0U;
+    setupAuth();
+    request[0] = 0x29U;
+    request[1] = 0x01U;
+    request[2] = 0x00U;
+    request[3] = 0x00U;
+    memcpy(&request[4], Certificate, SEC_CERT_SIZE);
+    /* A wrong length and an unknown algorithm. */
+    CHECK(dsp(request, 4U + SEC_CERT_SIZE - 1U, response, &responseLength) == DCM_NRC_INCORRECT_MESSAGE_LENGTH);
+    request[3] = 0x01U;
+    CHECK(dsp(request, (unsigned int)sizeof(request), response, &responseLength) == DCM_NRC_REQUEST_OUT_OF_RANGE);
+    request[3] = 0x00U;
+    /* No time, an expired window, a changed byte and another role. */
+    Dcm_Cbk_Stub_RefuseTime(1);
+    CHECK(dsp(request, (unsigned int)sizeof(request), response, &responseLength) == DCM_NRC_CONDITIONS_NOT_CORRECT);
+    Dcm_Cbk_Stub_RefuseTime(0);
+    Dcm_Cbk_Stub_SetTime(3000U);
+    CHECK(dsp(request, (unsigned int)sizeof(request), response, &responseLength) == DCM_NRC_REQUEST_OUT_OF_RANGE);
+    Dcm_Cbk_Stub_SetTime(1500U);
+    request[4U + 40U] ^= 0xFFU;
+    CHECK(dsp(request, (unsigned int)sizeof(request), response, &responseLength) == DCM_NRC_REQUEST_OUT_OF_RANGE);
+    request[4U + 40U] ^= 0xFFU;
+    CHECK(dsp(request, (unsigned int)sizeof(request), response, &responseLength) == 0U);
+    CHECK(Dcm_AuthPending == 1U);
+}
+
+TEST_CASE(de_authentication_drops_the_level_and_the_challenge)
+{
+    static const unsigned char deAuthenticate[2] = {0x29U, 0x00U};
+    static const unsigned char suppressed[2] = {0x29U, 0x80U};
+    unsigned char challenge[CRYPTO_SHA256_DIGEST_SIZE];
+    unsigned char proof[CRYPTO_ECDSA_SIGNATURE_LENGTH];
+    unsigned char response[64];
+    uint32 responseLength = 0U;
+    setupAuth();
+    CHECK(sendCertificate(challenge) == 0U);
+    signChallenge(challenge, proof);
+    CHECK(sendProof(proof) == 0U);
+    CHECK(dsp(deAuthenticate, 2U, response, &responseLength) == 0U);
+    CHECK(response[0] == 0x69U);
+    CHECK(response[1] == 0x00U);
+    CHECK(responseLength == 2U);
+    CHECK(Dcm_Security == 0U);
+    CHECK(sendCertificate(challenge) == 0U);
+    CHECK(dsp(suppressed, 2U, response, &responseLength) == DCM_NRC_NO_RESPONSE);
+    CHECK(Dcm_AuthPending == 0U);
+    CHECK(sendProof(proof) == DCM_NRC_REQUEST_SEQUENCE_ERROR);
+    /* A session change ends a pending challenge as well. */
+    CHECK(sendCertificate(challenge) == 0U);
+    enterProgramming();
+    CHECK(Dcm_AuthPending == 0U);
+}
+
+TEST_CASE(authentication_rejects_unknown_sub_functions)
+{
+    static const unsigned char bidirectional[2] = {0x29U, 0x02U};
+    static const unsigned char transmit[2] = {0x29U, 0x84U};
+    unsigned char proof[CRYPTO_ECDSA_SIGNATURE_LENGTH] = {0U};
+    unsigned char response[64];
+    uint32 responseLength = 0U;
+    setupAuth();
+    CHECK(dsp(bidirectional, 2U, response, &responseLength) == DCM_NRC_SUBFUNCTION_NOT_SUPPORTED);
+    CHECK(dsp(transmit, 2U, response, &responseLength) == DCM_NRC_SUBFUNCTION_NOT_SUPPORTED);
+    /* A proof without a challenge is a sequence error, not an unknown sub-function. */
+    CHECK(sendProof(proof) == DCM_NRC_REQUEST_SEQUENCE_ERROR);
+}
+
+TEST_CASE(authentication_checks_its_configuration_at_init)
+{
+    Dcm_ConfigType config = Dcm_Configuration;
+    Det_ErrorType error;
+    setup();
+    /* The tester key must have its own slot. */
+    config.DcmAuthTesterKeyId = config.DcmAuthCaKeyId;
+    Det_Clear();
+    Dcm_Init(&config);
+    CHECK(Det_GetLastError(&error) == E_OK);
+    CHECK(error.ErrorId == DCM_E_INIT_FAILED);
+    /* Zero slots are fine when the service is off. */
+    config.DcmAuthLevel = 0U;
+    config.DcmAuthCaKeyId = 0U;
+    config.DcmAuthTesterKeyId = 0U;
+    Det_Clear();
+    Dcm_Init(&config);
+    CHECK(Det_GetLastError(&error) == E_OK);
+    CHECK(error.Valid == STD_FALSE);
+}
+
+
 TEST_LIST(Dcm,
     TEST_ENTRY(service_before_init_reports_uninit),
     TEST_ENTRY(buffer_busy_during_reception),
@@ -1102,5 +1329,12 @@ TEST_LIST(Dcm,
     TEST_ENTRY(request_download_rejects_what_it_can_not_do),
     TEST_ENTRY(session_change_aborts_the_download),
     TEST_ENTRY(signature_protected_download_verifies_every_block),
-    TEST_ENTRY(download_protection_is_checked_at_init)
+    TEST_ENTRY(download_protection_is_checked_at_init),
+    TEST_ENTRY(authentication_grants_the_level_with_a_certificate_and_a_proof),
+    TEST_ENTRY(authentication_challenge_is_single_use),
+    TEST_ENTRY(authentication_locks_after_too_many_bad_proofs),
+    TEST_ENTRY(authentication_rejects_a_certificate_that_does_not_fit),
+    TEST_ENTRY(de_authentication_drops_the_level_and_the_challenge),
+    TEST_ENTRY(authentication_rejects_unknown_sub_functions),
+    TEST_ENTRY(authentication_checks_its_configuration_at_init)
 );

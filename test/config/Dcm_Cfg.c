@@ -124,6 +124,14 @@ const Dcm_ServiceRowType DcmServices[DCM_SERVICE_COUNT] =
         Dcm_DspSecurityAccess,
     },
     {
+        (0x29U),
+        DCM_SESSION_BIT(DCM_SESSION_DEFAULT) | DCM_SESSION_BIT(DCM_SESSION_EXTENDED) | DCM_SESSION_BIT(DCM_SESSION_PROGRAMMING),
+        DCM_SECURITY_MASK_ALL,
+        (2U),
+        STD_ON,
+        Dcm_DspAuthentication,
+    },
+    {
         (0x3EU),
         DCM_SESSION_MASK_ALL,
         DCM_SECURITY_MASK_ALL,
@@ -213,6 +221,9 @@ const Dcm_ConfigType Dcm_Configuration =
     DCM_DOWNLOAD_PROTECTION_CMAC,   /* DcmDownloadProtection */
     (8U),                           /* DcmDownloadMacLength */
     (3U),                           /* DcmDownloadKeyId */
+    (1U),                           /* DcmAuthCaKeyId */
+    (5U),                           /* DcmAuthTesterKeyId */
+    (1U),                           /* DcmAuthLevel */
     DcmProtocolRows,                /* protocol-row (array) */
     DcmSessions,                    /* session (array) */
     DcmSecurityLevels,              /* security (array) */

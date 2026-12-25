@@ -24,6 +24,7 @@
 #include "Dcm_Services.h"
 #include "IdsM.h"
 #include "Crypto.h"
+#include "SecCert.h"
 
 /* Service identifiers of ISO 14229. */
 #define DCM_SID_DIAGNOSTIC_SESSION_CONTROL   (0x10U)
@@ -34,6 +35,7 @@
 #define DCM_SID_READ_DATA_BY_IDENTIFIER      (0x22U)
 #define DCM_SID_WRITE_DATA_BY_IDENTIFIER     (0x2EU)
 #define DCM_SID_SECURITY_ACCESS              (0x27U)
+#define DCM_SID_AUTHENTICATION             (0x29U)
 #define DCM_SID_INPUT_OUTPUT_CONTROL_BY_IDENTIFIER (0x2FU)
 #define DCM_SID_ROUTINE_CONTROL              (0x31U)
 #define DCM_SID_REQUEST_DOWNLOAD             (0x34U)
@@ -308,6 +310,240 @@ uint8 Dcm_DspSecurityAccess(const uint8 * Request, uint32 RequestLength,
     }
     return nrc;
 }
+
+/**
+ * @brief Sub-function 0x01: verify the certificate and answer the challenge.
+ * @param[in] Certificate Certificate bytes of the request.
+ * @param[in] Length Number of certificate bytes.
+ * @param[out] Response Answer bytes.
+ * @param[in,out] ResponseLength Capacity on entry, answer length on exit.
+ * @param[in] ResponseCapacity Capacity of the answer buffer.
+ * @param[in] SubFunction Sub-function without the suppression bit.
+ * @param[in] Suppressed Whether the tester asked for no positive response.
+ * @return 0 or a negative response code.
+ */
+static uint8 Dcm_DspVerifyCertificate(const uint8 * Certificate, uint32 Length, uint8 * Response,
+                                      uint32 * ResponseLength, uint32 ResponseCapacity, uint8 SubFunction,
+                                      boolean Suppressed)
+{
+    const Dcm_ConfigType * config = Dcm_DslConfig();
+    uint8 key[CRYPTO_ECDSA_PUBLIC_KEY_LENGTH];
+    Crypto_KeyInfoType info;
+    uint32 now = 0U;
+    uint8 nrc;
+
+    if (Length != (uint32)SEC_CERT_SIZE)
+    {
+        nrc = DCM_NRC_INCORRECT_MESSAGE_LENGTH;
+    }
+    else if (!Suppressed && (ResponseCapacity < (uint32)(6U + CRYPTO_SHA256_DIGEST_SIZE)))
+    {
+        nrc = DCM_NRC_RESPONSE_TOO_LONG;
+    }
+    else if (Dcm_Cbk_GetTime(&now) != E_OK)
+    {
+        nrc = DCM_NRC_CONDITIONS_NOT_CORRECT;
+    }
+    else if (SecCert_Verify(Certificate, config->DcmAuthCaKeyId, now, key) != E_OK)
+    {
+        nrc = DCM_NRC_REQUEST_OUT_OF_RANGE;
+    }
+    else if (SecCert_GetRole(Certificate) != SEC_CERT_ROLE_TESTER)
+    {
+        nrc = DCM_NRC_REQUEST_OUT_OF_RANGE;
+    }
+    /* The slot of the last tester key is emptied before the new key arrives. */
+    else if (((Crypto_KeyInfo(config->DcmAuthTesterKeyId, &info) == E_OK) && (info.Used != 0U)
+              && (Crypto_KeyErase(config->DcmAuthTesterKeyId) != E_OK))
+             || (Crypto_KeyImport(config->DcmAuthTesterKeyId, key, (uint16)sizeof(key), CRYPTO_KEY_USAGE_SIGNATURE_VERIFY)
+                 != E_OK))
+    {
+        nrc = DCM_NRC_CONDITIONS_NOT_CORRECT;
+    }
+    else if (Crypto_RandomGenerate(Dcm_AuthChallenge, (uint16)sizeof(Dcm_AuthChallenge)) != E_OK)
+    {
+        nrc = DCM_NRC_CONDITIONS_NOT_CORRECT;
+    }
+    else
+    {
+        uint8 i;
+        Dcm_AuthPending = 1U;
+        nrc = 0U;
+        if (!Suppressed)
+        {
+            Response[0] = (uint8)(DCM_SID_AUTHENTICATION + DCM_POSITIVE_OFFSET);
+            Response[1] = SubFunction;
+            Response[2] = 0U;
+            Response[3] = 0U;
+            Response[4] = 0U;
+            Response[5] = (uint8)CRYPTO_SHA256_DIGEST_SIZE;
+            for (i = 0U; i < (uint8)CRYPTO_SHA256_DIGEST_SIZE; i++)
+            {
+                Response[6U + i] = Dcm_AuthChallenge[i];
+            }
+            *ResponseLength = (uint32)(6U + CRYPTO_SHA256_DIGEST_SIZE);
+        }
+        else
+        {
+            nrc = DCM_NRC_NO_RESPONSE;
+        }
+    }
+    return nrc;
+}
+
+/**
+ * @brief Sub-function 0x03: verify the signature of the challenge.
+ * @description The tester signs SHA-256("CHASPOO" ||  challenge); the
+ *   challenge is single use whatever the outcome.
+ * @param[in] Proof Signature bytes of the request.
+ * @param[in] Length Number of signature bytes.
+ * @param[out] Response Answer bytes.
+ * @param[in,out] ResponseLength Capacity on entry, answer length on exit.
+ * @param[in] ResponseCapacity Capacity of the answer buffer.
+ * @param[in] SubFunction Sub-function without the suppression bit.
+ * @param[in] Suppressed Whether the tester asked for no positive response.
+ * @return 0, DCM_NRC_NO_RESPONSE when suppressed, or a negative response code.
+ */
+static uint8 Dcm_DspVerifyProofOfOwnership(const uint8 * Proof, uint32 Length, uint8 * Response,
+                                           uint32 * ResponseLength, uint32 ResponseCapacity, uint8 SubFunction,
+                                           boolean Suppressed)
+{
+    const Dcm_ConfigType * config = Dcm_DslConfig();
+    uint8 digest[CRYPTO_SHA256_DIGEST_SIZE];
+    Std_ReturnType verified;
+    uint8 nrc;
+
+    if (Dcm_AuthPending == 0U)
+    {
+        nrc = DCM_NRC_REQUEST_SEQUENCE_ERROR;
+    }
+    else if (Length != (uint32)CRYPTO_ECDSA_SIGNATURE_LENGTH)
+    {
+        nrc = DCM_NRC_INCORRECT_MESSAGE_LENGTH;
+    }
+    else if (!Suppressed && (ResponseCapacity < 2U))
+    {
+        nrc = DCM_NRC_RESPONSE_TOO_LONG;
+    }
+    else
+    {
+        Dcm_AuthPending = 0U;
+        verified = E_NOT_OK;
+        if ((Crypto_HashStart() == E_OK)
+            && (Crypto_HashUpdate((const uint8 *)"CHASPOO", 7U) == E_OK)
+            && (Crypto_HashUpdate(Dcm_AuthChallenge, (uint16)sizeof(Dcm_AuthChallenge)) == E_OK)
+            && (Crypto_HashFinish(digest) == E_OK))
+        {
+            verified = Crypto_EcdsaVerify(config->DcmAuthTesterKeyId, digest, Proof);
+        }
+        if (verified == E_OK)
+        {
+            Dcm_Security = config->DcmAuthLevel;
+            Dcm_WrongKeys = 0U;
+            Dcm_SeedLevel = 0U;
+            if (Suppressed)
+            {
+                nrc = DCM_NRC_NO_RESPONSE;
+            }
+            else
+            {
+                Response[0] = (uint8)(DCM_SID_AUTHENTICATION + DCM_POSITIVE_OFFSET);
+                Response[1] = SubFunction;
+                *ResponseLength = 2U;
+                nrc = 0U;
+            }
+        }
+        else
+        {
+            Dcm_WrongKeys++;
+            nrc = (Dcm_WrongKeys >= config->DcmSecurityAttemptsMax) ? DCM_NRC_EXCEEDED_ATTEMPTS
+                                                                      : DCM_NRC_SECURITY_ACCESS_DENIED;
+        }
+    }
+    return nrc;
+}
+
+/**
+ * @brief Service 0x29: authentication with a certificate and a proof of ownership.
+ * @description Sub-function 0x01 verifies the certificate of the tester
+ *   against the trust anchor, imports the certified key and answers a
+ *   random challenge; 0x03 verifies the signature of the challenge with
+ *   the imported key and grants DcmAuthLevel; 0x00 drops the security
+ *   level. The challenge is single use and ends with the session.
+ * @param[in] Request Request bytes.
+ * @param[in] RequestLength Number of request bytes.
+ * @param[out] Response Answer bytes.
+ * @param[in,out] ResponseLength Capacity on entry, answer length on exit.
+ * @param[in] ResponseCapacity Capacity of the answer buffer.
+ * @return 0, DCM_NRC_NO_RESPONSE when the answer is suppressed, or a negative response code.
+ */
+uint8 Dcm_DspAuthentication(const uint8 * Request, uint32 RequestLength,
+                            uint8 * Response, uint32 * ResponseLength, uint32 ResponseCapacity)
+{
+    const uint8 subFunction = (uint8)(Request[1] & 0x7FU);
+    const boolean suppressed = (boolean)((Request[1] & 0x80U) != 0U);
+    const Dcm_ConfigType * config = Dcm_DslConfig();
+    uint8 nrc = 0U;
+
+    if ((subFunction > 0x03U) || (subFunction == 0x02U))
+    {
+        nrc = DCM_NRC_SUBFUNCTION_NOT_SUPPORTED;
+    }
+    else if (subFunction == 0x00U)
+    {
+        /* deAuthenticate: the level drops, a pending challenge ends. */
+        Dcm_Security = 0U;
+        Dcm_WrongKeys = 0U;
+        Dcm_SeedLevel = 0U;
+        Dcm_AuthPending = 0U;
+        /* The certified key leaves the service with the level. */
+        (void)Crypto_KeyErase(config->DcmAuthTesterKeyId);
+        if (suppressed)
+        {
+            nrc = DCM_NRC_NO_RESPONSE;
+        }
+        else if (ResponseCapacity < 2U)
+        {
+            nrc = DCM_NRC_RESPONSE_TOO_LONG;
+        }
+        else
+        {
+            Response[0] = (uint8)(DCM_SID_AUTHENTICATION + DCM_POSITIVE_OFFSET);
+            Response[1] = subFunction;
+            *ResponseLength = 2U;
+        }
+    }
+    else if (config->DcmAuthLevel == 0U)
+    {
+        nrc = DCM_NRC_SUBFUNCTION_NOT_SUPPORTED;
+    }
+    else if (RequestLength < 4U)
+    {
+        nrc = DCM_NRC_INCORRECT_MESSAGE_LENGTH;
+    }
+    /* Algorithm indicator 0x0000: ECDSA P-256 with SHA-256. */
+    else if ((Request[2] != 0U) || (Request[3] != 0U))
+    {
+        nrc = DCM_NRC_REQUEST_OUT_OF_RANGE;
+    }
+    else if (Dcm_WrongKeys >= config->DcmSecurityAttemptsMax)
+    {
+        nrc = DCM_NRC_EXCEEDED_ATTEMPTS;
+    }
+    else if (subFunction == 0x01U)
+    {
+        nrc = Dcm_DspVerifyCertificate(&Request[4], RequestLength - 4U, Response, ResponseLength,
+                                       ResponseCapacity, subFunction, suppressed);
+    }
+    else
+    {
+        nrc = Dcm_DspVerifyProofOfOwnership(&Request[4], RequestLength - 4U, Response, ResponseLength,
+                                            ResponseCapacity, subFunction, suppressed);
+    }
+    return nrc;
+}
+
+
 
 /**
  * @brief Service 0x3E: keep the session alive.

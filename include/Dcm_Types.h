@@ -196,6 +196,9 @@ typedef struct
     uint8 DcmDownloadProtection;         /* DCM_DOWNLOAD_PROTECTION_*: how every block of a download is protected. */
     uint8 DcmDownloadMacLength;          /* Bytes of the AES-CMAC compared, 1 to 16, when the protection is CMAC. */
     uint8 DcmDownloadKeyId;              /* Crypto key slot that verifies the blocks. */
+    uint8 DcmAuthCaKeyId;                /* Crypto key slot with the trust anchor of 0x29. */
+    uint8 DcmAuthTesterKeyId;            /* Crypto key slot the certified tester key is imported into. */
+    uint8 DcmAuthLevel;                  /* Security level granted by a proof of ownership; 0 disables 0x29. */
     const Dcm_ProtocolRowType * DcmProtocolRows;
     const Dcm_SessionRowType * DcmSessionRows;
     const Dcm_SecurityRowType * DcmSecurityRows;

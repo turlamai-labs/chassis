@@ -205,6 +205,10 @@
 #undef FBL_PROG_START_SEC_CODE
 #endif
 
+#ifdef SEC_CERT_START_SEC_CODE
+#undef SEC_CERT_START_SEC_CODE
+#endif
+
 #ifdef IDSM_STOP_SEC_CODE
 #undef IDSM_STOP_SEC_CODE
 #endif
@@ -216,4 +220,9 @@
 
 #ifdef FBL_PROG_STOP_SEC_CODE
 #undef FBL_PROG_STOP_SEC_CODE
+#endif
+
+
+#ifdef SEC_CERT_STOP_SEC_CODE
+#undef SEC_CERT_STOP_SEC_CODE
 #endif
