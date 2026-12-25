@@ -161,4 +161,12 @@ uint8 Dcm_Cbk_TransferData(uint32 Address, const uint8 * Data, uint32 Length);
  */
 uint8 Dcm_Cbk_RequestTransferExit(uint32 Address, uint32 Transferred, uint32 Size);
 
+
+/**
+ * @brief Return the current time for the validity window of a certificate (0x29).
+ * @param[out] UnixTimePtr Receives seconds since 1970.
+ * @return E_OK when the time is known, E_NOT_OK when the ECU has no time.
+ */
+Std_ReturnType Dcm_Cbk_GetTime(uint32 * UnixTimePtr);
+
 #endif /* DCM_CBK_H */

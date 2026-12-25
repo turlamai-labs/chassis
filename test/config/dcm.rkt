@@ -4,7 +4,7 @@
 ;;   cp <dir>/Dcm_Cfg.[ch] test/config
 ;;
 ;; Dcm_Cfg.h and Dcm_Cfg.c in this directory are the result of casting
-;; 0.13.0; regenerate them after changing this file or the Dcm schema.
+;; 0.14.0; regenerate them after changing this file or the Dcm schema.
 (ecu chassis-test
   (module Dcm
     ;; Declares the callbacks the tables below refer to.
@@ -19,6 +19,9 @@
     (DcmDownloadProtection cmac)
     (DcmDownloadMacLength 8)
     (DcmDownloadKeyId 3)
+    (DcmAuthCaKeyId 1)
+    (DcmAuthTesterKeyId 5)
+    (DcmAuthLevel 1)
     (rx-pdu diag-request-physical)
     (rx-pdu diag-request-functional)
     (tx-pdu diag-response)
@@ -35,6 +38,7 @@
     (service clear-dtc (sid #x14) (min-length 4) (handler Dcm_DspClearDiagnosticInformation))
     (service read-data-by-id (sid #x22) (min-length 3) (handler Dcm_DspReadDataByIdentifier))
     (service security-access (sid #x27) (sessions (default extended programming)) (min-length 2) (handler Dcm_DspSecurityAccess))
+    (service authentication (sid #x29) (sessions (default extended programming)) (min-length 2) (suppression #t) (handler Dcm_DspAuthentication))
     (service tester-present (sid #x3E) (min-length 2) (suppression #t) (handler Dcm_DspTesterPresent))
     (service write-data-by-id (sid #x2E) (min-length 4) (handler Dcm_DspWriteDataByIdentifier))
     (service communication-control (sid #x28) (min-length 3) (suppression #t) (handler Dcm_DspCommunicationControl))
