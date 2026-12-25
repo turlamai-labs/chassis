@@ -55,6 +55,14 @@
 | SRS_NvM_00002 | 描述符配置了冗余 Fee 块时写两份，读时主副本不一致就读冗余副本 | `nvm_redundant_block_covers_a_corrupted_copy` |
 | SRS_NvM_00003 | 启动后从未写过的块读到不一致数据时，有初值就复制初值并报 `NVM_REQ_OK`；没有初值报 `NVM_REQ_INTEGRITY_FAILED`；只读块拒绝写 | `nvm_initial_values_at_the_first_start`、`nvm_read_only_block_refuses_writes` |
 | SRS_NvM_00004 | `NvM_CancelJobs` 清空队列并置 `NVM_REQ_CANCELED`；`NvM_InvalidateNvBlock` 使主、冗余两个 Fee 块失效；未初始化时所有服务报告 `NVM_E_UNINIT`；作业结束时调用配置的回调 | `nvm_cancel_jobs_and_invalidate`、`nvm_services_before_init_report_uninit` |
+| SRS_Crypto_00001 | `Crypto_Init` 绑定引擎并清空全部密钥槽；未初始化时所有服务报告 `CRYPTO_E_UNINIT`；引擎工作区大于 `CRYPTO_ENGINE_CONTEXT_SIZE` 报告 `CRYPTO_E_NOT_SUPPORTED` | `init_rejects_a_missing_or_oversized_engine`、`services_before_init_report_uninit` |
+| SRS_Crypto_00002 | 密钥槽：导入（长度 1..`CRYPTO_KEY_LENGTH_MAX`、用途位非零、槽空闲）、生成（引擎随机数）、复制（源槽须有 `CRYPTO_KEY_USAGE_EXPORT` 位）、导出（须有 `CRYPTO_KEY_USAGE_EXPORT` 位）、擦除、查询；每次导入、复制、生成或擦除使该槽的代数加一，代数在 `Crypto_DeInit` 后保留 | `key_import_enforces_slot_and_length_rules`、`key_copy_and_export_rules`、`key_erase_frees_slot_and_counts_generations`、`random_and_generated_keys` |
+| SRS_Crypto_00003 | 对称操作按用途位检查密钥：加解密用 `CRYPTO_KEY_USAGE_ENCRYPT`/`CRYPTO_KEY_USAGE_DECRYPT`，MAC 生成与校验分别用 `CRYPTO_KEY_USAGE_MAC_GENERATE`/`CRYPTO_KEY_USAGE_MAC_VERIFY`；密钥长度不符或用途位缺失报告 `CRYPTO_E_KEY_NOT_ALLOWED` | `operations_check_slot_presence_and_usage` |
+| SRS_Crypto_00004 | AES-128-CBC（SP 800-38A）、AES-CMAC（RFC 4493）、AES-128-GCM（NIST GCM 测试向量，含附加认证数据）、SHA-256（FIPS 180-4）、HMAC-SHA-256（RFC 4231）结果与公开测试向量一致；SHA-256 可分三段计算 | `aes_cbc_matches_sp800_38a`、`cmac_generate_and_verify_with_truncated_tag`、`gcm_round_trip_with_aad_and_bad_tag`、`sha256_single_and_multi_part`、`hmac_matches_rfc4231_case2` |
+| SRS_Crypto_00005 | CMAC 与 HMAC 可按 1..全长截断：生成时写出前 `TagLength` 字节，校验时只比较这些字节，比较为恒定时间；不符报告 `CRYPTO_E_VERIFY_FAILED`；GCM 解密校验 16 字节标签 | `cmac_generate_and_verify_with_truncated_tag`、`gcm_round_trip_with_aad_and_bad_tag` |
+| SRS_Crypto_00006 | 同一时刻只运行一个分段哈希：`Crypto_HashStart` 二次调用、哈希进行中的 `Crypto_Sha256`、未开始时的 `Crypto_HashUpdate`/`Crypto_HashFinish` 报告 `CRYPTO_E_BUSY` | `sha256_single_and_multi_part` |
+| SRS_Crypto_00007 | `Crypto_KeyDerive` 以 HMAC-SHA-256（主密钥，Info）的前 L 字节派生新密钥：主密钥须有 `CRYPTO_KEY_USAGE_DERIVE` 位，派生密钥不得带 `CRYPTO_KEY_USAGE_EXPORT` 位，目标槽须空闲，结果只取决于主密钥与 Info | `key_derive_is_deterministic_and_bound_to_the_master` |
+| SRS_Crypto_00008 | 引擎缺少某个算法时对应服务报告 `CRYPTO_E_NOT_SUPPORTED`，引擎返回失败报告 `CRYPTO_E_ENGINE_FAILED` | `engine_without_an_algorithm_reports_not_supported` |
 | SRS_CanTp_00001 | 栈按 ISO 15765-2 提供单帧和多帧的发送与接收，支持标准和扩展寻址 | `test_cantp.c` |
 | SRS_CanTp_00002 | 发送：`CanTp_Transmit` 按长度发出单帧或首帧，首帧之后按接收方的流控帧（块大小、STmin）发送连续帧，每帧都等待 CAN 接口的确认 | `multi_frame_transmission_respects_block_size_and_stmin` |
 | SRS_CanTp_00003 | 接收：首帧到达时向上层申请缓冲区，申请不到时回复 OVFL 并丢弃；缓冲区分块消费，每块结束发 CTS 流控帧 | `multi_frame_reception_sends_flow_control_per_block`、`upper_layer_overflow_answers_with_flow_control_overflow` |
