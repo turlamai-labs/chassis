@@ -149,6 +149,30 @@ BufReq_ReturnType PduR_CanTpCopyTxData(PduIdType CanTpTxSduId, const PduInfoType
  */
 void PduR_CanTpTxConfirmation(PduIdType CanTpTxSduId, Std_ReturnType Result);
 
+/**
+ * @brief Hand a secured I-PDU of the secure onboard communication to the bus interface.
+ * @param[in] SecOCTxPduId Identifier of the secured I-PDU (SecOCSecuredTxPduId of the SecOC table).
+ * @param[in] PduInfoPtr The secured I-PDU. Must not be NULL_PTR.
+ * @return Result of the bus interface, or E_NOT_OK after a development error.
+ * @reentrant Not reentrant: reads the shared routing table.
+ * @isr Callable from interrupt context.
+ * @serviceId 0x0A
+ * @srs SRS_PduR_00006
+ */
+Std_ReturnType PduR_SecOCTransmit(PduIdType SecOCTxPduId, const PduInfoType * PduInfoPtr);
+
+/**
+ * @brief Hand an authentic I-PDU that the secure onboard communication verified to the next module.
+ * @param[in] SecOCRxPduId Identifier of the authentic I-PDU (SecOCAuthenticRxPduId of the SecOC table).
+ * @param[in] PduInfoPtr The authentic I-PDU. Must not be NULL_PTR.
+ * @return void
+ * @reentrant Not reentrant: reads the shared routing table.
+ * @isr Callable from interrupt context.
+ * @serviceId 0x0B
+ * @srs SRS_PduR_00006
+ */
+void PduR_SecOCIfRxIndication(PduIdType SecOCRxPduId, const PduInfoType * PduInfoPtr);
+
 /* Services of the diagnostic manager the router calls; Dcm.h describes them in full. */
 void Dcm_TpRxIndication(PduIdType DcmRxPduId, Std_ReturnType Result);
 void Dcm_TxConfirmation(PduIdType DcmTxPduId, Std_ReturnType Result);

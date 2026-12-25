@@ -74,6 +74,20 @@ docs/          规范、架构、需求、路线
 
 两个仓库的接口约定相同，这是有意为之：`chassis` 的 CP 侧和 `powertrain` 的 AP 侧共享密钥槽模型、六个密钥操作、用途位取值、代数计数和引擎函数表，让一个应用在两边的密钥管理代码一致。差别只在返回类型（`chassis` 返回 `Std_ReturnType`，`powertrain` 按 AP 的约定）和配置形式（`chassis` 由 `casting` 生成 `Crypto_Cfg`，`powertrain` 读自己的配置）。
 
+## 报文安全（SecOC）
+
+`SecOC`（`src/security/SecOC/SecOC.c`）保护接口型 PDU（CAN、LIN 的单帧），位置在 `PduR` 的路由上：上层用 `SecOC_IfTransmit` 交出认证 PDU，服务加上认证信息后经 `PduR_SecOCTransmit` 交给 `CanIf`；接收方向 `PduR_CanIfRxIndication` 把受保护 PDU 交给 `SecOC_RxIndication`，校验在 `SecOC_MainFunction` 里做，通过的认证 PDU 经 `PduR_SecOCIfRxIndication` 交给路由表指定的模块（当前是网关转发到另一条总线；`Com` 实现后增加 `Com_RxIndication`）。
+
+受保护 PDU 的格式是固定的：认证 PDU、新鲜值的低 `SecOCFreshnessValueLength` 字节、AES-CMAC 的前 `SecOCAuthInfoLength` 字节。MAC 的输入是数据标识（2 字节，大端）、完整新鲜值（4 字节，大端）和认证 PDU，密钥来自 `Crypto` 的密钥槽。认证 PDU 里的数据标识不传，收发双方由配置各持一份，这样改动报文目的地的攻击者过不了 MAC。
+
+新鲜值是每个 PDU 一个的 32 位计数。发送侧每发一帧加一，线上只带低字节。接收侧记住上一次接受的新鲜值，用它的高位和收到的低字节重建候选值：候选值不高于上一次接受值就判为重放；候选值对应的 MAC 不符就判为篡改。代价是同一个 PDU 在两次接收之间发送超过 2^(8×长度) 帧后会被拒绝，新鲜值长度要按最坏情况下的发送速率选。
+
+缓冲区：每个接收 PDU 一个缓冲区，存 MAC 输入（数据标识、新鲜值、认证 PDU），认证信息另存；一个 PDU 同时只保留一帧待校验，校验前的第二帧丢弃。发送只用一个缓冲区，先放 MAC 输入，再把认证 PDU 前移、附加新鲜值和 MAC，交给路由器时路由器已经拷贝过数据。
+
+与 `powertrain` 的约定：Secured I-PDU 格式、MAC 输入顺序、新鲜值的截断与重建规则在两个仓库相同，SoC 侧的以太网 SecOC（`turlamai/powertrain`#34）按同样规则生成与校验，网关转发后的 PDU 重新认证。新鲜值目前只在 RAM 中，掉电后从零开始；持久化到 `NvM` 与时间同步方案（SPR100 计数方案之外的方案）是后续项。
+
+配置由 `casting` 的 `SecOC` 模块生成：收发两张表（标识、数据标识、密钥槽、两个长度、最长报文）、表长和两个缓冲区大小。
+
 ## 诊断（Dcm）
 
 `Dcm` 按 ISO 14229 实现 ECU 侧的 UDS 服务，分三层，各占一个源文件，上层只向下层调用：

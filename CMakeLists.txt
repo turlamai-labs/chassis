@@ -49,11 +49,12 @@ add_library(chassis_core STATIC
     src/core/Fee/Fee.c
     src/core/NvM/NvM.c
     src/security/Crypto/Crypto.c
+    src/security/SecOC/SecOC.c
     src/core/Dcm/Dcm_Dsl.c
     src/core/Dcm/Dcm_Dsp.c)
 
 target_include_directories(chassis_core PUBLIC include)
-target_include_directories(chassis_core PRIVATE src src/tp/CanTp src/bus/CanIf src/bus/PduR src/core/Dem src/core/Dcm src/core/Fee src/core/NvM src/security/Crypto)
+target_include_directories(chassis_core PRIVATE src src/tp/CanTp src/bus/CanIf src/bus/PduR src/core/Dem src/core/Dcm src/core/Fee src/core/NvM src/security/Crypto src/security/SecOC)
 target_include_directories(chassis_core PRIVATE ${CHASSIS_CONFIG_DIR})
 
 if(CHASSIS_BUILD_TESTS)
