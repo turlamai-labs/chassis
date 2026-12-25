@@ -8,7 +8,7 @@
 - 分层与目录：`docs/architecture.md`。新模块先确定它属于哪一层。
 - 阶段与顺序：`docs/roadmap.md`。
 - 需求条目：`docs/requirements.md`，代码里的 `@srs` 必须能在这里找到。
-- 配套配置工具：`turlamai/casting`（Racket），生成 `<Module>_Cfg.h` 和 `<Module>_Cfg.c`。
+- 配套配置工具：`turlamai-labs/casting`（Racket），生成 `<Module>_Cfg.h` 和 `<Module>_Cfg.c`。
 
 ## 硬性规则
 
@@ -19,7 +19,7 @@
 - `config/generated/` 是工具输出，不手工编辑，不入库。
 - 不提交二进制文件（`.a`、`.lib`、`.obj`、可执行文件、固件镜像）。
 - 开发走分支和 PR，CI 通过后合并到 `main`。
-- 信息安全（`Crypto`、安全启动、安全刷写、`SecOC`、`IdsM`）、OTA 和网关诊断与 `turlamai/powertrain` 同步做：每个功能两仓各开一个 issue 并在正文互相引用；一端的设计定了，另一端的 issue 要更新依赖和接口约定。接口先写进两仓的 `docs/architecture.md`，再写代码。
+- 信息安全（`Crypto`、安全启动、安全刷写、`SecOC`、`IdsM`）、OTA 和网关诊断与 `turlamai-labs/powertrain` 同步做：每个功能两仓各开一个 issue 并在正文互相引用；一端的设计定了，另一端的 issue 要更新依赖和接口约定。接口先写进两仓的 `docs/architecture.md`，再写代码。
 
 ## 验证底线
 

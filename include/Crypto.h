@@ -10,7 +10,7 @@
  *   host). Tags are compared in constant time. Hashing with several
  *   parts uses the one context of the service at a time. Nothing is
  *   allocated at run time. This is the MCU half of the contract shared
- *   with turlamai/powertrain: the same operations and key flags exist
+ *   with turlamai-labs/powertrain: the same operations and key flags exist
  *   on both sides; a verification failure is CRYPTO_E_VERIFY_FAILED,
  *   the counterpart of CORE_E_STATE_VIOLATION.
  * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
