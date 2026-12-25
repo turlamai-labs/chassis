@@ -15,6 +15,7 @@
 
 #include "Std_Types.h"
 #include "Dcm.h"
+#include "Crypto.h"
 
 /** Active session and security level; written by the service layer only. */
 extern uint8 Dcm_Session;
@@ -89,6 +90,12 @@ extern uint16 Dcm_DownloadMaxBlockSize;
  * @return The length of the MAC or the signature, 0 when the blocks are not protected.
  */
 uint8 Dcm_DspDownloadProofLength(const Dcm_ConfigType * Config);
+
+/** 1 when a certificate was accepted and the challenge of 0x29 is open. */
+extern uint8 Dcm_AuthPending;
+
+/** The open challenge of 0x29, CRYPTO_SHA256_DIGEST_SIZE bytes. */
+extern uint8 Dcm_AuthChallenge[CRYPTO_SHA256_DIGEST_SIZE];
 
 /** Level whose seed was requested last, 0 when none. */
 extern uint8 Dcm_SeedLevel;

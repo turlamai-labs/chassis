@@ -19,6 +19,7 @@
 #include "Det.h"
 #include "Crypto.h"
 #include "Crypto_Sw.h"
+#include "SecCert.h"
 
 #define SLOT_MASTER     (0U)
 #define SLOT_SESSION    (1U)
@@ -524,6 +525,70 @@ TEST_CASE(ecdsa_key_outside_the_curve_is_refused)
     expect_error(CRYPTO_E_VERIFY_FAILED);
 }
 
+/* ---- SecCert: compact certificates ---- */
+#define CA_PUBLIC                (1U)   /* Same slot numbers as the ECDSA tests. */
+#define CA_PRIVATE               (2U)
+#define NOT_BEFORE               (1000U)
+#define NOT_AFTER                (2000U)
+static uint8 Certificate[SEC_CERT_SIZE];
+static void buildCertificate(uint8 Role)
+{
+    SecCert_BuildHeader(Certificate, Role, 7U, NOT_BEFORE, NOT_AFTER, EcdsaPublic);
+    CHECK(SecCert_Sign(Certificate, CA_PRIVATE) == E_OK);
+}
+TEST_CASE(certificate_round_trip)
+{
+    uint8 key[CRYPTO_ECDSA_PUBLIC_KEY_LENGTH];
+    start_ecdsa();
+    buildCertificate(SEC_CERT_ROLE_TESTER);
+    CHECK(SecCert_GetRole(Certificate) == SEC_CERT_ROLE_TESTER);
+    CHECK(SecCert_Verify(Certificate, CA_PUBLIC, 1500U, key) == E_OK);
+    CHECK(memcmp(key, EcdsaPublic, CRYPTO_ECDSA_PUBLIC_KEY_LENGTH) == 0);
+    /* The window is inclusive on both ends. */
+    CHECK(SecCert_Verify(Certificate, CA_PUBLIC, NOT_BEFORE, key) == E_OK);
+    CHECK(SecCert_Verify(Certificate, CA_PUBLIC, NOT_AFTER, key) == E_OK);
+}
+TEST_CASE(certificate_outside_its_window_is_rejected)
+{
+    uint8 key[CRYPTO_ECDSA_PUBLIC_KEY_LENGTH];
+    start_ecdsa();
+    buildCertificate(SEC_CERT_ROLE_TESTER);
+    CHECK(SecCert_Verify(Certificate, CA_PUBLIC, NOT_BEFORE - 1U, key) == E_NOT_OK);
+    CHECK(SecCert_Verify(Certificate, CA_PUBLIC, NOT_AFTER + 1U, key) == E_NOT_OK);
+}
+TEST_CASE(changed_certificate_is_rejected)
+{
+    uint8 key[CRYPTO_ECDSA_PUBLIC_KEY_LENGTH];
+    uint8 copy[SEC_CERT_SIZE];
+    unsigned int i;
+    start_ecdsa();
+    buildCertificate(SEC_CERT_ROLE_TESTER);
+    for (i = 0U; i < SEC_CERT_HEADER_SIZE; i += 13U)
+    {
+        memcpy(copy, Certificate, SEC_CERT_SIZE);
+        copy[i] ^= 1U;
+        CHECK(SecCert_Verify(copy, CA_PUBLIC, 1500U, key) == E_NOT_OK);
+    }
+    memcpy(copy, Certificate, SEC_CERT_SIZE);
+    copy[SEC_CERT_HEADER_SIZE + 5U] ^= 1U;
+    CHECK(SecCert_Verify(copy, CA_PUBLIC, 1500U, key) == E_NOT_OK);
+}
+TEST_CASE(certificate_of_another_anchor_or_role_is_recognised)
+{
+    uint8 key[CRYPTO_ECDSA_PUBLIC_KEY_LENGTH];
+    start_ecdsa();
+    buildCertificate(SEC_CERT_ROLE_SUB_CA);
+    /* The signature is fine; the caller decides which role it accepts. */
+    CHECK(SecCert_Verify(Certificate, CA_PUBLIC, 1500U, key) == E_OK);
+    CHECK(SecCert_GetRole(Certificate) == SEC_CERT_ROLE_SUB_CA);
+    /* The private key slot cannot verify, and no certificate verifies
+     * against a slot that holds another anchor. */
+    CHECK(SecCert_Verify(Certificate, CA_PRIVATE, 1500U, key) == E_NOT_OK);
+    CHECK(SecCert_Verify(NULL_PTR, CA_PUBLIC, 1500U, key) == E_NOT_OK);
+    CHECK(SecCert_GetRole(NULL_PTR) == 0U);
+}
+
+
 TEST_LIST(Crypto,
     TEST_ENTRY(init_rejects_a_missing_or_oversized_engine),
     TEST_ENTRY(services_before_init_report_uninit),
@@ -541,4 +606,8 @@ TEST_LIST(Crypto,
     TEST_ENTRY(engine_without_an_algorithm_reports_not_supported),
     TEST_ENTRY(ecdsa_verify_accepts_the_rfc6979_vector_and_rejects_changes),
     TEST_ENTRY(ecdsa_sign_and_verify_round_trip),
-    TEST_ENTRY(ecdsa_key_outside_the_curve_is_refused));
+    TEST_ENTRY(ecdsa_key_outside_the_curve_is_refused),
+    TEST_ENTRY(certificate_round_trip),
+    TEST_ENTRY(certificate_outside_its_window_is_rejected),
+    TEST_ENTRY(changed_certificate_is_rejected),
+    TEST_ENTRY(certificate_of_another_anchor_or_role_is_recognised));

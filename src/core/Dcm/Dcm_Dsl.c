@@ -54,6 +54,8 @@ uint32 Dcm_DownloadAddress = 0U;
 uint32 Dcm_DownloadSize = 0U;
 uint32 Dcm_DownloadTransferred = 0U;
 uint8 Dcm_DownloadBlockCounter = 0U;
+uint8 Dcm_AuthPending = 0U;
+uint8 Dcm_AuthChallenge[CRYPTO_SHA256_DIGEST_SIZE] = {0U};
 /** Largest data part of one block: the smallest receive buffer less the counter and the proof. */
 uint16 Dcm_DownloadMaxBlockSize = 0U;
 
@@ -104,6 +106,7 @@ void Dcm_DslEnterSession(uint8 session)
     Dcm_WrongKeys = 0U;
     Dcm_SeedLevel = 0U;
     Dcm_DownloadActive = 0U;
+    Dcm_AuthPending = 0U;
     Dcm_DslRestartS3();
     Dcm_Cbk_SessionChanged(session);
 }
@@ -213,7 +216,10 @@ void Dcm_Init(const Dcm_ConfigType * ConfigPtr)
              || ((ConfigPtr->DcmDownloadProtection == DCM_DOWNLOAD_PROTECTION_CMAC)
                  && ((ConfigPtr->DcmDownloadMacLength == 0U) || (ConfigPtr->DcmDownloadMacLength > 16U)))
              || ((ConfigPtr->DcmDownloadProtection != DCM_DOWNLOAD_PROTECTION_NONE)
-                 && (ConfigPtr->DcmDownloadKeyId == 0U)))
+                 && (ConfigPtr->DcmDownloadKeyId == 0U))
+             || ((ConfigPtr->DcmAuthLevel > 0U)
+                 && ((ConfigPtr->DcmAuthCaKeyId == 0U) || (ConfigPtr->DcmAuthTesterKeyId == 0U)
+                     || (ConfigPtr->DcmAuthCaKeyId == ConfigPtr->DcmAuthTesterKeyId))))
     {
         Dcm_reportDetError(DCM_SID_INIT, DCM_E_INIT_FAILED);
     }

@@ -53,6 +53,10 @@ uint8 Dcm_DspRoutineControl(const uint8 * Request, uint32 RequestLength,
 uint8 Dcm_DspInputOutputControlByIdentifier(const uint8 * Request, uint32 RequestLength,
                                             uint8 * Response, uint32 * ResponseLength, uint32 ResponseCapacity);
 
+/** 0x29 Authentication: certificate, challenge and proof of ownership. */
+uint8 Dcm_DspAuthentication(const uint8 * Request, uint32 RequestLength,
+                            uint8 * Response, uint32 * ResponseLength, uint32 ResponseCapacity);
+
 /** 0x34 RequestDownload. */
 uint8 Dcm_DspRequestDownload(const uint8 * Request, uint32 RequestLength,
                               uint8 * Response, uint32 * ResponseLength, uint32 ResponseCapacity);

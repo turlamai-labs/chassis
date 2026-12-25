@@ -399,3 +399,30 @@ uint8 Dcm_Cbk_RequestTransferExit(uint32 Address, uint32 Transferred, uint32 Siz
     }
     return nrc;
 }
+
+/* ---- Time for the validity window of certificates (0x29) ---- */
+
+static uint32 StubTime = 1500U;
+static int RefuseTime = 0;
+
+Std_ReturnType Dcm_Cbk_GetTime(uint32 * UnixTimePtr)
+{
+    Std_ReturnType result = E_NOT_OK;
+
+    if ((RefuseTime == 0) && (UnixTimePtr != NULL_PTR))
+    {
+        *UnixTimePtr = StubTime;
+        result = E_OK;
+    }
+    return result;
+}
+
+void Dcm_Cbk_Stub_SetTime(uint32 UnixTime)
+{
+    StubTime = UnixTime;
+}
+
+void Dcm_Cbk_Stub_RefuseTime(int refuse)
+{
+    RefuseTime = refuse;
+}

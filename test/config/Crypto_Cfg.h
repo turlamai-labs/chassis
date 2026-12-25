@@ -15,7 +15,7 @@
 #include "Std_Types.h"
 
 /* Key slots of the service. */
-#define CRYPTO_KEY_SLOT_MAX                 (4U)
+#define CRYPTO_KEY_SLOT_MAX                 (8U)
 
 /* Longest key a slot can hold: an ECDSA public key is the longest key of the service. */
 #define CRYPTO_KEY_LENGTH_MAX              (64U)
