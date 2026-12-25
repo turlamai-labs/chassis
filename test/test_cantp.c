@@ -212,7 +212,8 @@ TEST_CASE(multi_frame_transmission_respects_block_size_and_stmin)
 
 TEST_CASE(block_size_two_waits_for_second_flow_control)
 {
-    unsigned char message[20];
+    /* As long as the message handed to the transport layer. */
+    unsigned char message[27];
     const unsigned char fc[] = { 0x30U, 0x02U, 0x05U, 0xAAU, 0xAAU, 0xAAU, 0xAAU, 0xAAU };
 
     (void)memset(message, 0x55, sizeof(message));

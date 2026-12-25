@@ -410,7 +410,10 @@ TEST_CASE(development_errors_are_reported)
 {
     Det_ErrorType error;
     Bridge_ConfigType bad;
+    /* As long as the longest payload: the transport copies what the length says. */
+    static uint8 longest[BRIDGE_PAYLOAD_MAX];
 
+    (void)memset(longest, 0x5AU, sizeof(longest));
     Bridge_DeInit();
     CHECK(Bridge_Transmit(BRIDGE_SERVICE_FBL, (const uint8 *)"a", 1U, STD_FALSE) == E_NOT_OK);
     CHECK(Det_GetLastError(&error) == E_OK);
@@ -436,7 +439,7 @@ TEST_CASE(development_errors_are_reported)
     CHECK(Bridge_Transmit(BRIDGE_SERVICE_FBL, (const uint8 *)"a", 0U, STD_FALSE) == E_NOT_OK);
     CHECK(Det_GetLastError(&error) == E_OK);
     CHECK(error.ErrorId == BRIDGE_E_PARAM_LENGTH);
-    CHECK(Bridge_Transmit(BRIDGE_SERVICE_FBL, (const uint8 *)"a", (uint16)BRIDGE_PAYLOAD_MAX, STD_FALSE) == E_OK);
+    CHECK(Bridge_Transmit(BRIDGE_SERVICE_FBL, longest, (uint16)BRIDGE_PAYLOAD_MAX, STD_FALSE) == E_OK);
     CHECK(Bridge_Transmit(BRIDGE_SERVICE_FBL, (const uint8 *)"a", (uint16)(BRIDGE_PAYLOAD_MAX + 1U), STD_FALSE) == E_NOT_OK);
     CHECK(Det_GetLastError(&error) == E_OK);
     CHECK(error.ErrorId == BRIDGE_E_PARAM_LENGTH);
