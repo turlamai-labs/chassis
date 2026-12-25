@@ -16,7 +16,9 @@
  *   communication is both a source (PduR_SecOCTransmit, PduR_SecOCIfRxIndication)
  *   and a destination of routes. The signal layer is a source of application
  *   I-PDUs (PduR_ComTransmit) and a destination of received frames and
- *   confirmations (Com_RxIndication, Com_TxConfirmation).
+ *   confirmations (Com_RxIndication, Com_TxConfirmation). The CAN network
+ *   management is a source of NM PDUs (PduR_CanNmTransmit) and a destination
+ *   of received NM PDUs and confirmations (CanNm_RxIndication, CanNm_TxConfirmation).
  * @srs SRS_PduR_00001 SRS_PduR_00002 SRS_PduR_00003 SRS_PduR_00004 SRS_PduR_00005 SRS_PduR_00006 SRS_PduR_00007
  * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
  * @author ren.ji
@@ -34,6 +36,7 @@
 #include "SecOC.h"
 #include "DoIP.h"
 #include "Com.h"
+#include "CanNm.h"
 #include "PduR.h"
 #include "PduR_Cfg.h"
 
@@ -201,6 +204,10 @@ void PduR_CanIfRxIndication(PduIdType CanIfRxPduId, const PduInfoType * PduInfoP
         {
             Com_RxIndication(route->DestPduId, PduInfoPtr);
         }
+        else if (route->DestModule == PDUR_DEST_CANNM)
+        {
+            CanNm_RxIndication(route->DestPduId, PduInfoPtr);
+        }
         else
         {
             /* A frame goes to a transport protocol, to the secure onboard communication or to the signal layer; the diagnostic manager only receives complete N-SDUs. */
@@ -235,6 +242,10 @@ void PduR_CanIfTxConfirmation(PduIdType CanIfTxPduId, Std_ReturnType Result)
         else if (route->DestModule == PDUR_DEST_COM)
         {
             Com_TxConfirmation(route->DestPduId, Result);
+        }
+        else if (route->DestModule == PDUR_DEST_CANNM)
+        {
+            CanNm_TxConfirmation(route->DestPduId);
         }
         else
         {
@@ -284,6 +295,39 @@ Std_ReturnType PduR_ComTransmit(PduIdType ComTxPduId, const PduInfoType * PduInf
                     PduR_reportDetError(0x11U, PDUR_E_INVALID_ID);
                     break;
             }
+        }
+    }
+    return result;
+}
+
+Std_ReturnType PduR_CanNmTransmit(PduIdType CanNmTxPduId, const PduInfoType * PduInfoPtr)
+{
+    Std_ReturnType result = E_NOT_OK;
+    const PduR_RouteType * route;
+
+    if (PduR_Config == NULL_PTR)
+    {
+        PduR_reportDetError(0x12U, PDUR_E_UNINIT);
+    }
+    else if (PduInfoPtr == NULL_PTR)
+    {
+        PduR_reportDetError(0x12U, PDUR_E_PARAM_POINTER);
+    }
+    else
+    {
+        route = PduR_findRoute(PDUR_SOURCE_CANNM_TX, CanNmTxPduId);
+        if (route == NULL_PTR)
+        {
+            PduR_reportDetError(0x12U, PDUR_E_INVALID_ID);
+        }
+        else if (route->DestModule == PDUR_DEST_CANIF)
+        {
+            result = CanIf_Transmit(route->DestPduId, PduInfoPtr);
+        }
+        else
+        {
+            /* NM PDUs go to the CAN interface; the router does not route them elsewhere. */
+            PduR_reportDetError(0x12U, PDUR_E_INVALID_ID);
         }
     }
     return result;

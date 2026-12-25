@@ -185,6 +185,18 @@ void PduR_SecOCIfRxIndication(PduIdType SecOCRxPduId, const PduInfoType * PduInf
  */
 Std_ReturnType PduR_ComTransmit(PduIdType ComTxPduId, const PduInfoType * PduInfoPtr);
 
+/**
+ * @brief Hand an NM PDU the CAN network management wants to send to the configured destination.
+ * @param[in] CanNmTxPduId Identifier of the transmit NM PDU (CanNmTxPduId of the channel).
+ * @param[in] PduInfoPtr The NM PDU. Must not be NULL_PTR.
+ * @return Result of the destination module, or E_NOT_OK after a development error.
+ * @reentrant Not reentrant: reads the shared routing table.
+ * @isr Callable from interrupt context.
+ * @serviceId 0x12
+ * @srs SRS_PduR_00007
+ */
+Std_ReturnType PduR_CanNmTransmit(PduIdType CanNmTxPduId, const PduInfoType * PduInfoPtr);
+
 /* Services of the diagnostic manager the router calls; Dcm.h describes them in full. */
 void Dcm_TpRxIndication(PduIdType DcmRxPduId, Std_ReturnType Result);
 void Dcm_TxConfirmation(PduIdType DcmTxPduId, Std_ReturnType Result);

@@ -38,6 +38,8 @@ add_executable(chassis_test
     test_stbm.c
     config/StbM_Cfg.c
     ../ports/host/StbM_Host.c
+    test_cannm.c
+    config/CanNm_Cfg.c
     test_ethif.c
     test_tcpip.c
     test_mem.c

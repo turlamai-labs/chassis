@@ -6,6 +6,8 @@
 
 ### Added
 
+- `CanNm`（AUTOSAR SWS NM 的 CanNm 子集，`src/bus/CanNm`）：CAN 网络管理——BUS_SLEEP / REPEAT_MESSAGE / NETWORK_MESSAGE / WAIT_BUS_SLEEP 状态机，`CanNm_NetworkRequest` 发立即 NM 报文、`CanNm_PassiveStartUp` 被动唤醒、`CanNm_NetworkRelease` 释放后等待 NM 超时，等待总线休眠期间收到的报文延长等待，重复报文请求（CBV 位与 `CanNm_RepeatMessageRequest`）重新宣告；用户数据、节点标识、状态读取与拷贝服务；NM 报文经 `PduR` 走 `CanIf`，`PduR` 新增 `cannm-tx` 源、`cannm` 目标与 `PduR_CanNmTransmit`。主机测试 `test/test_cannm.c`（16 个用例），配置样例 `test/config/CanNm_Cfg.*` 手写（casting 的 CanNm 表另立）。Closes #40。
+
 - `StbM`（AUTOSAR SWS StbM 的子集，`src/core/StbM`）：在一个计数器之上维持纯、全局、本地三种时间基，时间 = 基准时间 + (当前计数 − 基准计数) × 标称增量；`StbM_BusSetGlobalTime` 第一次或偏差超限时跳变、限内偏差折算成计数器的速率校正（ppm，钳位），同步超时后置回 `STBM_NEVER_SYNC` 并通知；偏移、差异、评分与状态服务；计数器端口由项目实现，`ports/host/StbM_Host.c` 是主机参考实现。主机测试 `test/test_stbm.c`（10 个用例），配置样例 `test/config/StbM_Cfg.*` 手写（casting 的 StbM 表另立）。Closes #38。
 
 - `Com`（AUTOSAR SWS Com，`src/bus/Com`）：信号按 DBC 编号打包/解包（小端 LSB 起始、大端 MSB 起始的锯齿编号，跨字节、短位宽符号扩展、FLOAT32/64），更新位，传输属性（TRIGGERED / TRIGGERED_WITHOUT_REPETITION / TRIGGERED_ON_CHANGE / PENDING / NONE），发送模式 NONE/PERIODIC/DIRECT/MIXED 与重复次数、重复周期、最小延迟，`Com_IpduGroupStart/Stop`，接收超时监控与失效值通知，`Com_TriggerTransmit` 拷贝服务；下层拒绝时保留发送请求。`PduR` 新增 `com-tx` 源、`com` 目标与 `PduR_ComTransmit`。主机测试 `test/test_com.c`（13 个用例），配置样例 `test/config/Com_Cfg.*` 手写（casting 的 Com 表另立）。Closes #36。
