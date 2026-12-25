@@ -6,6 +6,10 @@
 
 ### Added
 
+- `WdgM`（AUTOSAR SWS WdgM 的子集，`src/core/WdgM`）：看门狗管理——被监控实体按参考周期统计存活指示并与期望及余量比较，全局状态 OK/FAILED/EXPIRED，失败的周期缩短截止时间、正确的周期恢复，截止时间为零时通知并停止触发；RESET/SUSPEND/OFF 模式（SUSPEND 只触发不监控，OFF 不触发），关闭存活监控的 SE 用 `WdgM_UpdateDeadline` 显式确认；看门狗经端口 `WdgM_WdgTrigger`/`WdgM_WdgSetMode` 由项目实现，`ports/host/WdgM_Host.c` 是主机参考实现。主机测试 `test/test_wdgm.c`（12 个用例），配置样例 `test/config/WdgM_Cfg.*` 手写（casting 的 WdgM 表另立）。
+
+- `FiM`（AUTOSAR SWS FiM 的子集，`src/core/FiM`）：功能抑制——功能到 Dem 事件的链接与状态位抑制掩码，`FiM_MainFunction` 用 `Dem_GetEventStatus` 评估并通知状态变化，读不到状态时安全侧抑制；初始化要求 Dem 已初始化并验证事件存在。主机测试 `test/test_fim.c`（8 个用例），用真实的 `Dem`，配置样例 `test/config/FiM_Cfg.*` 手写（casting 的 FiM 表另立）。Closes #42。
+
 - `CanNm`（AUTOSAR SWS NM 的 CanNm 子集，`src/bus/CanNm`）：CAN 网络管理——BUS_SLEEP / REPEAT_MESSAGE / NETWORK_MESSAGE / WAIT_BUS_SLEEP 状态机，`CanNm_NetworkRequest` 发立即 NM 报文、`CanNm_PassiveStartUp` 被动唤醒、`CanNm_NetworkRelease` 释放后等待 NM 超时，等待总线休眠期间收到的报文延长等待，重复报文请求（CBV 位与 `CanNm_RepeatMessageRequest`）重新宣告；用户数据、节点标识、状态读取与拷贝服务；NM 报文经 `PduR` 走 `CanIf`，`PduR` 新增 `cannm-tx` 源、`cannm` 目标与 `PduR_CanNmTransmit`。主机测试 `test/test_cannm.c`（16 个用例），配置样例 `test/config/CanNm_Cfg.*` 手写（casting 的 CanNm 表另立）。Closes #40。
 
 - `StbM`（AUTOSAR SWS StbM 的子集，`src/core/StbM`）：在一个计数器之上维持纯、全局、本地三种时间基，时间 = 基准时间 + (当前计数 − 基准计数) × 标称增量；`StbM_BusSetGlobalTime` 第一次或偏差超限时跳变、限内偏差折算成计数器的速率校正（ppm，钳位），同步超时后置回 `STBM_NEVER_SYNC` 并通知；偏移、差异、评分与状态服务；计数器端口由项目实现，`ports/host/StbM_Host.c` 是主机参考实现。主机测试 `test/test_stbm.c`（10 个用例），配置样例 `test/config/StbM_Cfg.*` 手写（casting 的 StbM 表另立）。Closes #38。

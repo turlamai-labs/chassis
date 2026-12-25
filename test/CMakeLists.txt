@@ -40,6 +40,11 @@ add_executable(chassis_test
     ../ports/host/StbM_Host.c
     test_cannm.c
     config/CanNm_Cfg.c
+    test_wdgm.c
+    config/WdgM_Cfg.c
+    ../ports/host/WdgM_Host.c
+    test_fim.c
+    config/FiM_Cfg.c
     test_ethif.c
     test_tcpip.c
     test_mem.c
