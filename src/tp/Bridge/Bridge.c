@@ -564,7 +564,7 @@ Std_ReturnType Bridge_Receive(const uint8 * DataPtr, uint16 Length)
         {
             for (index = 0U; index < Length; index++)
             {
-                const uint16 position = (uint16)((Bridge_RxHead + Bridge_RxCount + index) % BRIDGE_RX_BUFFER_SIZE);
+                const uint16 position = (uint16)(((uint32)Bridge_RxHead + (uint32)Bridge_RxCount + (uint32)index) % BRIDGE_RX_BUFFER_SIZE);
                 Bridge_RxBuffer[position] = DataPtr[index];
             }
             Bridge_RxCount = (uint16)(Bridge_RxCount + Length);
