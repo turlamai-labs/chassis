@@ -1,7 +1,7 @@
 /**
  * @file Crypto.h
  * @module Crypto
- * @brief Cryptographic service: key slots, symmetric operations, hashing, random.
+ * @brief Cryptographic service: key slots, symmetric operations, hashing, signing, random.
  * @description
  *   Every operation names a key slot; the service checks the key length
  *   and the permitted uses before the engine runs. The engine is bound
@@ -234,5 +234,30 @@ Std_ReturnType Crypto_KeyDerive(uint8 MasterKeyId, const uint8 * Info, uint16 In
  * @return E_OK, E_NOT_OK with CRYPTO_E_NOT_SUPPORTED or CRYPTO_E_ENGINE_FAILED.
  */
 Std_ReturnType Crypto_RandomGenerate(uint8 * Output, uint16 Length);
+
+/**
+ * @brief Sign a digest with ECDSA over P-256.
+ * @description The private key never leaves its slot; the nonce is drawn
+ *   from the engine's random generator. Devices that only verify images
+ *   never import a key with CRYPTO_KEY_USAGE_SIGNATURE_GENERATE.
+ * @param[in] KeyId Slot holding a 32-byte key with CRYPTO_KEY_USAGE_SIGNATURE_GENERATE.
+ * @param[in] Digest 32-byte hash of the message.
+ * @param[out] Signature 64 bytes: r then s, both big-endian.
+ * @return E_OK, E_NOT_OK with CRYPTO_E_NOT_SUPPORTED when the engine has no
+ *   ECDSA, CRYPTO_E_ENGINE_FAILED when it fails.
+ */
+Std_ReturnType Crypto_EcdsaSign(uint8 KeyId, const uint8 Digest[CRYPTO_SHA256_DIGEST_SIZE],
+                                uint8 Signature[CRYPTO_ECDSA_SIGNATURE_LENGTH]);
+
+/**
+ * @brief Verify a signature of a digest with ECDSA over P-256.
+ * @param[in] KeyId Slot holding a 64-byte key with CRYPTO_KEY_USAGE_SIGNATURE_VERIFY.
+ * @param[in] Digest 32-byte hash of the message.
+ * @param[in] Signature 64 bytes: r then s, both big-endian.
+ * @return E_OK, E_NOT_OK with CRYPTO_E_VERIFY_FAILED when the signature does
+ *   not match the digest, also when the key is not a point of the curve.
+ */
+Std_ReturnType Crypto_EcdsaVerify(uint8 KeyId, const uint8 Digest[CRYPTO_SHA256_DIGEST_SIZE],
+                                  const uint8 Signature[CRYPTO_ECDSA_SIGNATURE_LENGTH]);
 
 #endif /* CRYPTO_H */

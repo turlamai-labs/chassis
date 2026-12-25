@@ -45,6 +45,10 @@ extern const unsigned int Test_EntryCount_Crypto;
 extern const Test_Entry Test_Entries_IdsM[];
 extern const unsigned int Test_EntryCount_IdsM;
 
+/** Test list of test_fbl.c. */
+extern const Test_Entry Test_Entries_Fbl[];
+extern const unsigned int Test_EntryCount_Fbl;
+
 /**
  * @brief Run every case of one test list.
  * @param[in] entries The test cases.
@@ -73,6 +77,7 @@ int main(void)
     run_list(Test_Entries_Mem, Test_EntryCount_Mem);
     run_list(Test_Entries_Crypto, Test_EntryCount_Crypto);
     run_list(Test_Entries_IdsM, Test_EntryCount_IdsM);
+    run_list(Test_Entries_Fbl, Test_EntryCount_Fbl);
 
     return (Test_Summary() == 0) ? 0 : 1;
 }
