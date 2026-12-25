@@ -27,6 +27,7 @@
 #include "PduR_Cfg.h"
 #include "SecOC_Types.h"
 #include "IdsM_Cfg.h"
+#include "IdsM_Test_Cbk.h"
 #include "Can_Host.h"
 #include "CanSm_Stub.h"
 #include "Det.h"
