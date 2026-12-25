@@ -26,10 +26,19 @@
 /* Service identifiers of ISO 14229. */
 #define DCM_SID_DIAGNOSTIC_SESSION_CONTROL   (0x10U)
 #define DCM_SID_ECU_RESET                    (0x11U)
+#define DCM_SID_READ_DTC_INFORMATION        (0x19U)
+#define DCM_SID_COMMUNICATION_CONTROL        (0x28U)
 #define DCM_SID_CLEAR_DIAGNOSTIC_INFORMATION (0x14U)
 #define DCM_SID_READ_DATA_BY_IDENTIFIER      (0x22U)
+#define DCM_SID_WRITE_DATA_BY_IDENTIFIER     (0x2EU)
 #define DCM_SID_SECURITY_ACCESS              (0x27U)
+#define DCM_SID_INPUT_OUTPUT_CONTROL_BY_IDENTIFIER (0x2FU)
+#define DCM_SID_ROUTINE_CONTROL              (0x31U)
 #define DCM_SID_TESTER_PRESENT               (0x3EU)
+
+/* Sub-functions of service 0x19. */
+#define DCM_DTC_REPORT_NUMBER_BY_STATUS_MASK (0x01U)
+#define DCM_DTC_REPORT_BY_STATUS_MASK        (0x02U)
 
 /* Positive response identifiers: service identifier plus 0x40. */
 #define DCM_POSITIVE_OFFSET                  (0x40U)
@@ -323,6 +332,256 @@ uint8 Dcm_DspTesterPresent(const uint8 * Request, uint32 RequestLength,
         Response[0] = (uint8)(DCM_SID_TESTER_PRESENT + DCM_POSITIVE_OFFSET);
         Response[1] = 0U;
         *ResponseLength = 2U;
+    }
+    return nrc;
+}
+
+/**
+ * @brief Find the row of a data identifier.
+ * @param[in] did Identifier to find.
+ * @return The row, or NULL_PTR when the identifier is not configured.
+ */
+static const Dcm_DidRowType * Dcm_findDid(uint16 did)
+{
+    const Dcm_DidRowType * row = NULL_PTR;
+    uint8 index;
+
+    for (index = 0U; index < Dcm_DslConfig()->DcmDidRowCount; index++)
+    {
+        if (Dcm_DslConfig()->DcmDidRows[index].DcmDid == did)
+        {
+            row = &Dcm_DslConfig()->DcmDidRows[index];
+        }
+    }
+    return row;
+}
+
+uint8 Dcm_DspWriteDataByIdentifier(const uint8 * Request, uint32 RequestLength,
+                                   uint8 * Response, uint32 * ResponseLength, uint32 ResponseCapacity)
+{
+    uint8 nrc = 0U;
+    if (RequestLength < 4U)
+    {
+        nrc = DCM_NRC_INCORRECT_MESSAGE_LENGTH;
+    }
+    else
+    {
+        const uint16 did = (uint16)(((uint16)Request[1] << 8) | (uint16)Request[2]);
+        const Dcm_DidRowType * row = Dcm_findDid(did);
+        if ((row == NULL_PTR) || (row->DcmWrite == NULL_PTR))
+        {
+            nrc = DCM_NRC_REQUEST_OUT_OF_RANGE;
+        }
+        else if (((row->DcmWriteSessionMask & DCM_SESSION_BIT(Dcm_Session)) == 0U)
+                 || ((row->DcmWriteSecurityMask & DCM_SECURITY_BIT(Dcm_Security)) == 0U))
+        {
+            nrc = DCM_NRC_SECURITY_ACCESS_DENIED;
+        }
+        else if (ResponseCapacity < 3U)
+        {
+            nrc = DCM_NRC_RESPONSE_TOO_LONG;
+        }
+        else if (row->DcmWrite(did, &Request[3], RequestLength - 3U) != E_OK)
+        {
+            nrc = DCM_NRC_CONDITIONS_NOT_CORRECT;
+        }
+        else
+        {
+            Response[0] = (uint8)(DCM_SID_WRITE_DATA_BY_IDENTIFIER + DCM_POSITIVE_OFFSET);
+            Response[1] = Request[1];
+            Response[2] = Request[2];
+            *ResponseLength = 3U;
+        }
+    }
+    return nrc;
+}
+
+uint8 Dcm_DspCommunicationControl(const uint8 * Request, uint32 RequestLength,
+                                  uint8 * Response, uint32 * ResponseLength, uint32 ResponseCapacity)
+{
+    uint8 nrc = 0U;
+    const uint8 subFunction = (uint8)(Request[1] & 0x7FU);
+    if (RequestLength != 3U)
+    {
+        nrc = DCM_NRC_INCORRECT_MESSAGE_LENGTH;
+    }
+    else if ((subFunction > DCM_COMMUNICATION_DISABLE_RX_TX)
+             || ((Request[2] & (~((uint8)DCM_COMMUNICATION_TYPE_NORMAL_AND_NETWORK_MANAGEMENT))) != 0U))
+    {
+        nrc = DCM_NRC_REQUEST_OUT_OF_RANGE;
+    }
+    else if (ResponseCapacity < 2U)
+    {
+        nrc = DCM_NRC_RESPONSE_TOO_LONG;
+    }
+    else
+    {
+        nrc = Dcm_Cbk_CommunicationControl(subFunction, Request[2]);
+        if (nrc == 0U)
+        {
+            Response[0] = (uint8)(DCM_SID_COMMUNICATION_CONTROL + DCM_POSITIVE_OFFSET);
+            Response[1] = subFunction;
+            *ResponseLength = 2U;
+        }
+    }
+    return nrc;
+}
+
+uint8 Dcm_DspReadDtcInformation(const uint8 * Request, uint32 RequestLength,
+                                uint8 * Response, uint32 * ResponseLength, uint32 ResponseCapacity)
+{
+    uint8 nrc = 0U;
+    const uint8 subFunction = (uint8)(Request[1] & 0x7FU);
+    uint8 availability = 0U;
+    if (RequestLength != 3U)
+    {
+        nrc = DCM_NRC_INCORRECT_MESSAGE_LENGTH;
+    }
+    else if (Dcm_Cbk_GetDtcStatusAvailability(&availability) != E_OK)
+    {
+        nrc = DCM_NRC_CONDITIONS_NOT_CORRECT;
+    }
+    else
+    {
+        const uint8 statusMask = Request[2];
+        uint16 count = 0U;
+        nrc = DCM_NRC_RESPONSE_TOO_LONG;
+        if (subFunction == DCM_DTC_REPORT_NUMBER_BY_STATUS_MASK)
+        {
+            if (ResponseCapacity >= 6U)
+            {
+                nrc = (Dcm_Cbk_CountDtcsByStatusMask(statusMask, &count) == E_OK)
+                          ? 0U : DCM_NRC_CONDITIONS_NOT_CORRECT;
+                if (nrc == 0U)
+                {
+                    Response[0] = (uint8)(DCM_SID_READ_DTC_INFORMATION + DCM_POSITIVE_OFFSET);
+                    Response[1] = subFunction;
+                    Response[2] = availability;
+                    Response[3] = (uint8)(count >> 8);
+                    Response[4] = (uint8)(count & 0xFFU);
+                    *ResponseLength = 5U;
+                }
+            }
+        }
+        else if (subFunction == DCM_DTC_REPORT_BY_STATUS_MASK)
+        {
+            uint16 index = 0U;
+            uint32 dtc = 0U;
+            uint8 status = 0U;
+            nrc = 0U;
+            *ResponseLength = 3U;
+            while ((nrc == 0U) && (Dcm_Cbk_GetDtcByStatusMask(statusMask, index, &dtc, &status) == E_OK))
+            {
+                if ((ResponseCapacity - *ResponseLength) < 4U)
+                {
+                    nrc = DCM_NRC_RESPONSE_TOO_LONG;
+                }
+                else
+                {
+                    Response[*ResponseLength] = (uint8)(dtc >> 16);
+                    Response[*ResponseLength + 1U] = (uint8)(dtc >> 8);
+                    Response[*ResponseLength + 2U] = (uint8)dtc;
+                    Response[*ResponseLength + 3U] = status;
+                    *ResponseLength += 4U;
+                    index++;
+                }
+            }
+            if (nrc == 0U)
+            {
+                Response[0] = (uint8)(DCM_SID_READ_DTC_INFORMATION + DCM_POSITIVE_OFFSET);
+                Response[1] = subFunction;
+                Response[2] = availability;
+            }
+        }
+        else
+        {
+            nrc = DCM_NRC_SUBFUNCTION_NOT_SUPPORTED;
+        }
+    }
+    return nrc;
+}
+
+uint8 Dcm_DspRoutineControl(const uint8 * Request, uint32 RequestLength,
+                            uint8 * Response, uint32 * ResponseLength, uint32 ResponseCapacity)
+{
+    uint8 nrc = 0U;
+    const uint8 subFunction = (uint8)(Request[1] & 0x7FU);
+    if (RequestLength < 4U)
+    {
+        nrc = DCM_NRC_INCORRECT_MESSAGE_LENGTH;
+    }
+    else if ((subFunction < DCM_ROUTINE_START) || (subFunction > DCM_ROUTINE_REQUEST_RESULTS))
+    {
+        nrc = DCM_NRC_SUBFUNCTION_NOT_SUPPORTED;
+    }
+    else if (ResponseCapacity < 4U)
+    {
+        nrc = DCM_NRC_RESPONSE_TOO_LONG;
+    }
+    else
+    {
+        const uint16 routineId = (uint16)(((uint16)Request[2] << 8) | (uint16)Request[3]);
+        uint32 resultLength = ResponseCapacity - 4U;
+        nrc = Dcm_Cbk_RoutineControl(subFunction, routineId, &Request[4], RequestLength - 4U,
+                                     &Response[4], &resultLength, ResponseCapacity - 4U);
+        if ((nrc == 0U) && (resultLength > (ResponseCapacity - 4U)))
+        {
+            nrc = DCM_NRC_RESPONSE_TOO_LONG;
+        }
+        else if (nrc == 0U)
+        {
+            Response[0] = (uint8)(DCM_SID_ROUTINE_CONTROL + DCM_POSITIVE_OFFSET);
+            Response[1] = subFunction;
+            Response[2] = Request[2];
+            Response[3] = Request[3];
+            *ResponseLength = 4U + resultLength;
+        }
+    }
+    return nrc;
+}
+
+uint8 Dcm_DspInputOutputControlByIdentifier(const uint8 * Request, uint32 RequestLength,
+                                            uint8 * Response, uint32 * ResponseLength, uint32 ResponseCapacity)
+{
+    uint8 nrc = 0U;
+    if (RequestLength < 4U)
+    {
+        nrc = DCM_NRC_INCORRECT_MESSAGE_LENGTH;
+    }
+    else
+    {
+        const uint16 did = (uint16)(((uint16)Request[1] << 8) | (uint16)Request[2]);
+        const uint8 controlParameter = Request[3];
+        const Dcm_DidRowType * row = Dcm_findDid(did);
+        if (controlParameter > DCM_IO_CONTROL_SHORT_TERM_ADJUSTMENT)
+        {
+            nrc = DCM_NRC_REQUEST_OUT_OF_RANGE;
+        }
+        else if ((row == NULL_PTR) || (row->DcmWrite == NULL_PTR))
+        {
+            nrc = DCM_NRC_REQUEST_OUT_OF_RANGE;
+        }
+        else if (((row->DcmWriteSessionMask & DCM_SESSION_BIT(Dcm_Session)) == 0U)
+                 || ((row->DcmWriteSecurityMask & DCM_SECURITY_BIT(Dcm_Security)) == 0U))
+        {
+            nrc = DCM_NRC_SECURITY_ACCESS_DENIED;
+        }
+        else if (ResponseCapacity < 4U)
+        {
+            nrc = DCM_NRC_RESPONSE_TOO_LONG;
+        }
+        else
+        {
+            nrc = Dcm_Cbk_InputOutputControl(did, controlParameter, &Request[4], RequestLength - 4U);
+            if (nrc == 0U)
+            {
+                Response[0] = (uint8)(DCM_SID_INPUT_OUTPUT_CONTROL_BY_IDENTIFIER + DCM_POSITIVE_OFFSET);
+                Response[1] = Request[1];
+                Response[2] = Request[2];
+                Response[3] = controlParameter;
+                *ResponseLength = 4U;
+            }
+        }
     }
     return nrc;
 }

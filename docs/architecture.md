@@ -61,9 +61,9 @@ docs/          规范、架构、需求、路线
 
 执行模型是非阻塞的：`Dcm_MainFunction` 周期运行，接收完成后在一个周期内处理请求并发出应答（P2 服务器时间内）。应用回调返回 `DCM_E_PENDING` 表示稍后应答（0x31 异步例程、读长数据的 0x22），`Dcm_MainFunction` 在 P2 到期时发 `NRC 0x78`（responsePending），直到应用调用 `Dcm_SendResponse` 或 P2* 到期；第一批服务的回调都同步完成，不走到这条路径。
 
-缓冲区模型：每个协议行一个接收缓冲区（`DcmDslProtocolRxBufferSize`），整个 ECU 一个发送缓冲区（`DcmDslProtocolTxBufferSize`）；同一时间只处理一个请求，接收缓冲区正在使用时新的物理请求回 `DCM_E_BUSY` 并由 `CanTp` 回 OVFL，功能寻址请求不占缓冲区（只允许单帧且不发应答的服务除外）。配置表（`Dcm_ConfigType`，由 `casting` 的 `Dcm` 模式生成）：`session`（标识、P2、P2*）、`security`（等级、种子长度、取种子回调、比密钥回调）、`did`（编号、会话掩码、安全掩码、读回调）、`service`（SID、会话掩码、安全掩码、最小长度、抑制位、处理函数）、`protocol-row`（接收 PDU、发送 PDU、是否功能寻址、接收缓冲区与长度）；另有安全访问错误次数上限 `DcmSecurityAttemptsMax` 与 S3 时间 `DcmS3ServerMs`。0x11 的复位在应答的发送确认之后才调用回调；0x27 错密钥计数达到上限后回 0x36；功能寻址请求只对 0x10 与 0x3E 应答，其余静默丢弃。
+缓冲区模型：每个协议行一个接收缓冲区（`DcmDslProtocolRxBufferSize`），整个 ECU 一个发送缓冲区（`DcmDslProtocolTxBufferSize`）；同一时间只处理一个请求，接收缓冲区正在使用时新的物理请求回 `DCM_E_BUSY` 并由 `CanTp` 回 OVFL，功能寻址请求不占缓冲区（只允许单帧且不发应答的服务除外）。配置表（`Dcm_ConfigType`，由 `casting` 的 `Dcm` 模式生成）：`session`（标识、P2、P2*）、`security`（等级、种子长度、取种子回调、比密钥回调）、`did`（编号、会话掩码、安全掩码、读回调；另有写会话掩码、写安全掩码与写回调，没有写回调的数据只读）、`service`（SID、会话掩码、安全掩码、最小长度、抑制位、处理函数）、`protocol-row`（接收 PDU、发送 PDU、是否功能寻址、接收缓冲区与长度）；另有安全访问错误次数上限 `DcmSecurityAttemptsMax` 与 S3 时间 `DcmS3ServerMs`。0x11 的复位在应答的发送确认之后才调用回调；0x27 错密钥计数达到上限后回 0x36；功能寻址请求只对 0x10 与 0x3E 应答，其余静默丢弃。
 
-第一批服务：0x10（会话控制）、0x11（ECU 复位）、0x22（按 ID 读数据）、0x27（安全访问）、0x3E（testerPresent）、0x14（清除 DTC）；第二批：0x28（通信控制）、0x2E（按 ID 写数据）、0x31（例程控制）、0x19（读 DTC）、0x2F（IO 控制）、0x29（身份认证，见信息安全主线）。FBL 用同一个 `Dcm`，按配置只启用刷写相关的服务。
+已实现的服务：0x10（会话控制）、0x11（ECU 复位）、0x22（按 ID 读数据）、0x27（安全访问）、0x3E（testerPresent）、0x14（清除 DTC）、0x28（通信控制）、0x2E（按 ID 写数据）、0x31（例程控制）、0x19（读 DTC：按状态掩码计数与列表两个子功能）、0x2F（IO 控制）；待做：0x19 的其余子功能、0x29（身份认证，见信息安全主线）。0x2E 与 0x2F 用数据标识的写权利（会话、安全等级）和写回调；0x28、0x31、0x2F 的动作由 `Dcm_Cbk.h` 的回调交给应用，回调直接返回否定的应答码；0x19 由 `Dem` 侧的三个回调提供状态可用位、计数和逐条读取，`Dem` 实现后由它提供这三个回调。FBL 用同一个 `Dcm`，按配置只启用刷写相关的服务。
 
 ## 程序更新（FBL）
 

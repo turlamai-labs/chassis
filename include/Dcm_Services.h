@@ -38,6 +38,21 @@ uint8 Dcm_DspSecurityAccess(const uint8 * Request, uint32 RequestLength,
                             uint8 * Response, uint32 * ResponseLength, uint32 ResponseCapacity);
 
 /** 0x3E TesterPresent. */
+uint8 Dcm_DspWriteDataByIdentifier(const uint8 * Request, uint32 RequestLength,
+                                   uint8 * Response, uint32 * ResponseLength, uint32 ResponseCapacity);
+
+uint8 Dcm_DspCommunicationControl(const uint8 * Request, uint32 RequestLength,
+                                   uint8 * Response, uint32 * ResponseLength, uint32 ResponseCapacity);
+
+uint8 Dcm_DspReadDtcInformation(const uint8 * Request, uint32 RequestLength,
+                                uint8 * Response, uint32 * ResponseLength, uint32 ResponseCapacity);
+
+uint8 Dcm_DspRoutineControl(const uint8 * Request, uint32 RequestLength,
+                            uint8 * Response, uint32 * ResponseLength, uint32 ResponseCapacity);
+
+uint8 Dcm_DspInputOutputControlByIdentifier(const uint8 * Request, uint32 RequestLength,
+                                            uint8 * Response, uint32 * ResponseLength, uint32 ResponseCapacity);
+
 uint8 Dcm_DspTesterPresent(const uint8 * Request, uint32 RequestLength,
                            uint8 * Response, uint32 * ResponseLength, uint32 ResponseCapacity);
 
