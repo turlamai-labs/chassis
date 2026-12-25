@@ -1,10 +1,114 @@
-      "| SRS_Bridge_00001 | 片间链路：MCU 与 SoC 之间按统一的信封传输整条 SOME/IP 报文和原始数据块，信封为 20 字节头 + 负载 + CRC32；头部的起点固定为 `B5 5A C3 3C`，版本 1，标志位（E2E 尾部、原始数据），通道（服务号或原始数据通道号），负载长度，序号和时间戳；CRC32 为 IEEE 802.3 变体，覆盖版本到负载末尾，大端存放。两端的信封与 `Bridge_Types.h`、`Bridge.h` 一致 | `transmit_builds_the_documented_frame` |"
-      "| SRS_Bridge_00002 | 模块以 `Bridge_Init` 绑定配置：写回调、轮询读回调（可空）、时间回调（可空）、上层接收回调和静态路由表；配置不合法（写回调或接收回调为空、路由数与路由表不符）报告 `BRIDGE_E_CONFIG` 并保持未初始化 | `development_errors_are_reported` |"
-      "| SRS_Bridge_00003 | 生命周期：`Bridge_Init` 置零计数器、序号从 0 起、接收器进入寻找起点状态，重复初始化报告 `BRIDGE_E_REINIT`；`Bridge_DeInit` 解除配置 | `development_errors_are_reported` |"
-      "| SRS_Bridge_00004 | 发送：`Bridge_Transmit` 只接受路由表中的通道，长度 1..`BRIDGE_PAYLOAD_MAX`，否则分别报告 `BRIDGE_E_PARAM_SERVICE`、`BRIDGE_E_PARAM_LENGTH`；帧的序号逐帧加一并在 0xFFFF 回绕，时间戳取时间回调（无则 0）；传输写回调拒绝时返回 `E_NOT_OK` 且不计入已发帧数 | `transmit_builds_the_documented_frame`、`sequence_grows_with_every_frame` |"
-      "| SRS_Bridge_00005 | 路由：路由表的每一项是通道号和方向（对端提供 / 本端提供）；发送时通道必须在表中，接收时不在表中的帧计入 `FramesRejected` 且不交给上层 | `unrouted_channel_is_refused_on_both_sides` |"
-      "| SRS_Bridge_00006 | 接收：`Bridge_Receive` 把传输送来的字节放入接收环（可一次一帧、也可逐字节），从环头解析；帧前的非起点字节跳过；`Bridge_MainFunction` 轮询读回调直到无数据 | `receive_delivers_one_frame_whole_and_byte_by_byte`、`noise_before_a_frame_is_skipped`、`polled_transport_feeds_the_receiver` |"
-      "| SRS_Bridge_00007 | 校验：版本、标志位、负载长度不合法或 CRC32 不符的帧计入 `FramesCorrupted`，解析器从该帧起点之后一个字节继续寻找，紧随其后的合法帧仍被接收 | `malformed_header_is_counted`、`corrupted_crc_costs_one_byte_and_the_next_frame_is_found` |"
-      "| SRS_Bridge_00008 | 序号：接收方记录期望的下一个序号，序号不连续的帧计入 `FramesOutOfSequence` 但照常交付；序号在 0xFFFF 回绕 | `out_of_sequence_frames_are_counted_not_dropped` |"
-      "| SRS_Bridge_00009 | E2E：`Bridge_SetProtection` 安装一对保护/校验钩子（成对，否则报告 `BRIDGE_E_PARAM_POINTER`）；发送时钩子把尾部追加到负载之后并置 E2E 标志，接收时校验失败的帧计入 `FramesUnprotected` 且不交付 | `protection_appends_and_checks_a_trailer` |"
-      "| SRS_Bridge_00010 | 统计与异常：`Bridge_GetStatistics` 返回已发、已收、损坏、乱序、溢出字节、被拒通道、保护失败七类计数；接收环放不下的字节计入 `BytesOverflown` 并丢弃环内不完整的内容 | `full_receive_buffer_drops_what_it_holds` |"))
+# Requirements
+
+需求条目按模块编号：`SRS_<Module>_<五位序号>`。代码里的 `@srs` 引用这里的编号。
+
+| 编号 | 需求 | 验证方式 |
+| --- | --- | --- |
+| SRS_Crc_00001 | 栈提供 CRC-8（SAE J1850）、CRC-16（CCITT-FALSE）和 CRC-32（BZIP2）计算 | 测试 `test_crc.c` |
+| SRS_Crc_00002 | CRC-8 可分段计算，分段结果与一次计算一致 | `crc8_continuation_equals_single_pass` |
+| SRS_Crc_00003 | CRC-16 可分段计算，分段结果与一次计算一致 | `crc16_continuation_equals_single_pass` |
+| SRS_Crc_00004 | CRC-32 可分段计算，分段结果与一次计算一致 | `crc32_continuation_equals_single_pass` |
+| SRS_Det_00001 | 栈提供开发错误记录，保存最近一次错误 | `test_det.c` |
+| SRS_Det_00002 | 模块通过 `Det_ReportError` 报告开发错误 | `report_stores_all_fields` |
+| SRS_Det_00003 | 可读取最近一次开发错误；未报告过时记录无效 | `clear_marks_record_invalid` |
+| SRS_Det_00004 | 可清除记录 | `clear_marks_record_invalid` |
+| SRS_Can_00001 | `Can` 驱动接口：`Can_Init` 按配置初始化全部控制器（初始化后为停止状态），`Can_DeInit` 使驱动回到未初始化状态并停止全部控制器；`ports/host/Can_Host.c` 是按本接口写的主机参考驱动 | `test_canif.c`、`test_cantp.c` 经主机驱动运行 |
+| SRS_Can_00002 | 控制器模式：`Can_SetControllerMode` 只允许停止→启动、停止→睡眠、任一→停止三种切换，其余报告 `CAN_E_TRANSITION`；`Can_GetControllerMode` 读回当前模式 | `stopped_controller_refuses_frame`、`sleep_is_requested_through_stopped` |
+| SRS_Can_00003 | 控制器状态：`Can_GetControllerErrorState`、`Can_GetControllerTxErrorCounter`、`Can_GetControllerRxErrorCounter` 返回驱动记录的错误状态和收发错误计数 | `error_state_is_forwarded_to_state_manager` |
+| SRS_Can_00004 | 波特率：`Can_SetBaudrate` 只在控制器停止时切换位时间，`Can_GetBaudrate` 读回当前波特率 | 主机驱动按配置记录，台架阶段验证 |
+| SRS_Can_00005 | 发送：`Can_Write` 按硬件发送句柄把帧复制进所属控制器的发送队列，队列满返回 `CAN_BUSY`；`Can_MainFunction_ProcessEndNotification` 交给硬件已发出的帧 | `started_controller_takes_frame_with_configured_handle`、`busy_driver_refuses_frame_without_error` |
+| SRS_CanIf_00001 | `CanIf_Init` 按配置初始化接口，配置的控制器数与 `CANIF_CONTROLLER_COUNT` 不符时报告 `CANIF_E_INIT_FAILED` 并保留原配置 | `configuration_with_wrong_controller_count_is_refused` |
+| SRS_CanIf_00002 | 模式：`CanIf_SetControllerMode` 跟踪控制器模式，睡眠只能经停止状态离开；`CanIf_GetControllerMode` 读回；驱动报告模式变化时 `CanIf_ControllerModeIndication` 更新模式并通知 `CanSm` | `mode_indication_is_forwarded_and_kept`、`sleep_is_requested_through_stopped`、`invalid_mode_and_controller_report_errors` |
+| SRS_CanIf_00003 | 控制器状态：`CanIf_GetControllerErrorState`、`CanIf_GetControllerTxErrorCounter`、`CanIf_GetControllerRxErrorCounter` 转发驱动读到的值 | `error_state_is_forwarded_to_state_manager` |
+| SRS_CanIf_00004 | 发送：`CanIf_Transmit` 按发送 PDU 的配置找到控制器、发送句柄和 CAN 标识符，控制器已启动时交给 `Can_Write`，否则返回 `E_NOT_OK`；`CanIf_TxConfirmation` 把确认经 `PduR` 交给上层 | `started_controller_takes_frame_with_configured_handle`、`stopped_controller_refuses_frame`、`confirmations_are_forwarded_to_router` |
+| SRS_CanIf_00005 | 接收：`CanIf_RxIndication` 按控制器、接收句柄和带掩码的 CAN 标识符查找接收 PDU，找到后经 `PduR` 交给上层，找不到报告 `CANIF_E_INVALID_RXPDUID` | `received_request_frame_reaches_upper_layer`、`received_frame_without_route_is_dropped_with_error`、`frame_on_wrong_handle_is_dropped` |
+| SRS_CanIf_00006 | 总线关闭与错误状态：`CanIf_ControllerBusOff` 把控制器置为停止状态并通知 `CanSm_ControllerBusOff`；`CanIf_ControllerErrorStateNotification` 把错误状态通知 `CanSm` | `bus_off_stops_controller_and_informs_state_manager`、`bus_off_of_unknown_controller_reports_error` |
+| SRS_PduR_00001 | `PduR_Init` 接收一张以（来源模块、源 PDU 标识）为键的路由表，键重复或配置为空时报告开发错误并保留原表 | `table_with_duplicate_key_is_refused`、`null_configuration_is_refused` |
+| SRS_PduR_00002 | `PduR_DcmTransmit` 把诊断管理器要发送的 PDU 按路由交给目的模块（当前为 `CanTp_Transmit`），无路由时报告 `PDUR_E_INVALID_ID` | `answer_of_the_manager_reaches_the_bus`、`transmit_without_route_reports_error` |
+| SRS_PduR_00003 | CAN 接口侧：`PduR_CanIfRxIndication`、`PduR_CanIfTxConfirmation` 把 CAN 接口的接收指示和发送确认按路由转给目的模块 | `request_frame_is_routed_to_transport_layer`、`functional_request_uses_its_own_route`、`indication_without_route_reports_error` |
+| SRS_PduR_00004 | 接收的 N-SDU：`PduR_CanTpStartOfReception`、`PduR_CanTpCopyRxData`、`PduR_CanTpRxIndication` 向 `Dcm` 申请缓冲区、分块拷贝并报告接收结束 | `request_frame_is_routed_to_transport_layer`、`test_cantp.c` 全部接收用例 |
+| SRS_PduR_00005 | 发送的 N-SDU：`PduR_CanTpCopyTxData` 从 `Dcm` 拉取发送数据，`PduR_CanTpTxConfirmation` 向 `Dcm` 报告发送结果 | `answer_of_the_manager_reaches_the_bus`、`test_cantp.c` 全部发送用例 |
+| SRS_Dcm_00001 | `Dcm_Init` 按配置初始化会话（默认会话、安全等级 0）、协议行与缓冲区；未初始化时所有服务报告 `DCM_E_UNINIT` | `service_before_init_reports_uninit` |
+| SRS_Dcm_00002 | 接收：`Dcm_StartOfReception` 为请求提供接收缓冲区，缓冲区占用时返回 `BUFREQ_E_BUSY`；`Dcm_CopyRxData` 拷贝数据，`Dcm_TpRxIndication` 在接收成功后把请求交给服务层处理 | `buffer_busy_during_reception`、`request_is_processed_after_reception` |
+| SRS_Dcm_00003 | 发送：`Dcm_MainFunction` 在 P2 时间内把应答经 `PduR_DcmTransmit` 发出，`Dcm_CopyTxData` 提供数据，`Dcm_TxConfirmation` 释放发送缓冲区；无路由时报告 `DCM_E_TX_FAILED` 并释放缓冲区 | `answer_is_sent_within_p2`、`confirmation_releases_tx_buffer` |
+| SRS_Dcm_00004 | 服务表：请求的 SID 不在表中回 0x11，在表中但当前会话不允许回 0x7F + 0x7E，安全等级不够回 0x7F + 0x33，长度错误回 0x13 | `unknown_service_is_rejected`、`service_in_wrong_session_is_rejected`、`service_without_security_is_rejected`、`wrong_length_is_rejected` |
+| SRS_Dcm_00005 | 0x10 会话控制：切换默认、编程、扩展三种会话，非法子功能回 0x12；切换后安全等级回到 0，P2/P2* 按新会话配置；编程会话切换通知应用回调 | `diagnostic_session_control_switches_sessions` |
+| SRS_Dcm_00006 | 0x11 ECU 复位：非默认会话下经应用回调复位，复位前先发肯定应答；非法子功能回 0x12 | `ecu_reset_calls_callback_after_answer` |
+| SRS_Dcm_00007 | 0x27 安全访问：请求种子、校验密钥，密钥正确后升到配置的安全等级；连续错误计数超过配置次数后锁定（回 0x36），会话切换或复位清除计数 | `security_access_unlocks_level`、`wrong_key_is_rejected` |
+| SRS_Dcm_00008 | 0x22 读数据：按 DID 表查编号，找到后调用读回调；不在表中回 0x31，会话或安全不够回 0x33 | `read_data_by_id_calls_callback`、`unknown_did_is_rejected` |
+| SRS_Dcm_00009 | 0x3E testerPresent：子功能为 0 时应答，为 0x80 时不应答（抑制肯定应答）；保持当前会话 | `tester_present_with_suppressed_answer` |
+| SRS_Dcm_00010 | 0x14 清除 DTC：清除 `Dem` 的 DTC 状态，非法组回 0x31 | `clear_diagnostic_information_calls_dem` |
+| SRS_Dcm_00011 | 应答路由：功能寻址收到的请求只对会话控制和 testerPresent 应答，其余服务不应答；应答走协议行配置的发送 PDU | `functional_request_answers_only_session_control` |
+| SRS_Dcm_00012 | 开发错误按 `DCM_DEV_ERROR_DETECT` 报告：未初始化、无效标识、空指针、配置不符 | `invalid_id_reports_development_error` |
+| SRS_Dcm_00013 | 0x34 请求下载：只支持子功能 0 与未压缩、未加密的数据格式，地址与长度各 1/2/4 字节；经应用回调（范围检查与擦除）通过后应答最大块长度，该长度等于最小物理协议行接收缓冲减 2 再减保护字段；数据格式不支持回 0x31，长度不符回 0x13，回调拒绝回 0x33 | `request_download_rejects_what_it_can_not_do`、`download_blocks_follow_the_sequence` |
+| SRS_Dcm_00014 | 0x36 传输数据：块序号从 1 起递增、0xFF 后回 0；无下载回 0x24，序号错回 0x73，空块或超最大块回 0x13，超过宣布长度回 0x31；数据经应用回调写入 | `download_blocks_follow_the_sequence`、`download_refuses_a_block_with_a_wrong_mac_and_tolerates_a_retry` |
+| SRS_Dcm_00015 | 0x37 请求传输退出：只接受正好 2 字节的请求；回调决定结果，成功后下载结束；无下载回 0x24 | `transfer_exit_requires_every_announced_byte` |
+| SRS_Dcm_00016 | 下载按块保护：每个 0x36 块带 CMAC（长度 1..16，取密钥槽做 AES-CMAC，比较前 N 字节）或 ECDSA 签名（64 字节，验签密钥槽），保护对象是 SHA-256(4 字节大端地址 ‖ 块序号 ‖ 数据)；校验失败回 0x33，数据不写入 | `download_refuses_a_block_with_a_wrong_mac_and_tolerates_a_retry`、`signature_protected_download_verifies_every_block`、`download_writes_a_signed_image_that_secure_boot_accepts` |
+| SRS_Dcm_00017 | 下载状态：`Dcm_Init` 校验保护参数（保护方式、CMAC 长度、有保护时密钥槽非零、物理接收缓冲够放头部与保护字段），不合法报告 `DCM_E_INIT_FAILED`；会话切换终止下载 | `download_protection_is_checked_at_init`、`session_change_aborts_the_download` |
+| SRS_Dcm_00018 | 0x29 身份认证 0x01：请求的证书必须正好是一个 `SecCert` 证书、算法指示为 0；证书经信任锚验签、在有效期内（时间来自 `Dcm_Cbk_GetTime`）、角色为测试者后，把证书里的公钥导入 `DcmAuthTesterKeyId`，生成 32 字节随机挑战，应答算法指示、挑战长度与挑战；长度错回 0x13，算法不支持回 0x31，证书不符或过期回 0x31，无时间、导入或随机数失败回 0x22 | `authentication_grants_the_level_with_a_certificate_and_a_proof`、`authentication_rejects_a_certificate_that_does_not_fit` |
+| SRS_Dcm_00019 | 0x29 身份认证 0x03：证明是对 SHA-256("CHASPOO" ‖ 挑战) 的 64 字节 ECDSA 签名，用导入的公钥验签，通过后授予 `DcmAuthLevel`；挑战只能用一次，无论成败都关闭；证明错回 0x33，累计达到 `DcmSecurityAttemptsMax` 后回 0x36；无挑战回 0x24 | `authentication_challenge_is_single_use`、`authentication_locks_after_too_many_bad_proofs` |
+| SRS_Dcm_00020 | 0x29 其他子功能：0x00 取消认证把安全等级降回 0 并清除挑战与测试者密钥（抑制位可抑制应答）；0x02、0x04 及以上回 0x12；会话切换关闭挑战；`Dcm_Init` 校验开启 0x29 时信任锚槽与测试者槽非零且不同，否则报告 `DCM_E_INIT_FAILED` | `de_authentication_drops_the_level_and_the_challenge`、`authentication_rejects_unknown_sub_functions`、`authentication_checks_its_configuration_at_init` |
+| SRS_Dem_00001 | `Dem_Init` 按配置的事件表初始化状态字节，每个事件初始化为“本操作周期未测试、上次清除后未测试”（0x50）；未初始化时所有服务报告 `DEM_E_UNINIT`；`Dem_DeInit` 回到未初始化状态 | `init_marks_every_event_untested`、`services_before_init_report_uninit` |
+| SRS_Dem_00002 | 事件报告：FAILED 置位 testFailed、testFailedThisOperationCycle、pendingDTC、confirmedDTC、testFailedSinceLastClear 并清两个未测试位；PASSED 清 testFailed 和两个未测试位 | `failed_report_sets_failure_bits`、`passed_report_clears_test_failed`、`passed_report_of_healthy_event_clears_untested_bits` |
+| SRS_Dem_00003 | 操作周期：周期开始时清 testFailedThisOperationCycle 并重新置位 testNotCompletedThisOperationCycle，其余位保持 | `operation_cycle_clears_cycle_bits` |
+| SRS_Dem_00004 | 清除 DTC：`Dem_ClearDTC(0xFFFFFF)` 清全部事件的状态字节；否则按组（高两字节相等且组掩码命中）清除，无匹配回 `E_NOT_OK` | `clear_all_clears_every_event`、`clear_by_group_clears_matching_events_only`、`clear_without_match_fails`、`unknown_event_is_rejected`、`null_pointer_is_rejected`、`unknown_operation_cycle_is_rejected` |
+| SRS_Dem_00005 | 状态查询：`Dem_GetDTCStatusAvailability` 返回支持的位（失败位与未测试位），`Dem_GetNumberOfDTCByStatusMask` 与 `Dem_GetDTCByStatusMask` 按状态掩码计数和按序号读取；掩码 0 匹配全部事件 | `availability_reports_kept_bits`、`count_by_status_mask_counts_matching_events`、`read_by_status_mask_walks_matching_events` |
+| SRS_Fls_00001 | `Fls_Write` 只能清位：写到的字节与原来按位与；写后回读，内容与请求不符时作业结果 `MEMIF_JOB_FAILED` | `fls_programming_clears_bits_only` |
+| SRS_Fls_00002 | `Fls_Erase` 把与地址区间重叠的整个扇区复位为 0xFF；范围越界、长度为 0 或超过最大写长度回 `E_NOT_OK` | `fls_erase_resets_whole_sectors`、`fls_rejects_ranges_outside_the_area` |
+| SRS_Fee_00001 | `Fee_Init` 扫描所有扇区，按扇区头序列号找活动扇区，从最旧到最新遍历记录重建索引；没有任何扇区头时格式化：第一扇区为活动扇区，其余擦除 | `fee_init_formats_an_erased_region`、`fee_index_is_rebuilt_after_restart` |
+| SRS_Fee_00002 | `Fee_Write` 把记录（头页 + 数据，按页对齐）追加到活动扇区；同一块以最新记录为准；字节与已有记录相同时不写 | `fee_write_then_read_returns_the_bytes`、`fee_newest_record_wins`、`fee_same_bytes_are_not_written_again` |
+| SRS_Fee_00003 | 活动扇区放不下记录时回收：擦除下一扇区、写递增序列号、把索引里所有有效记录复制过去、其余扇区擦除，新扇区成为活动扇区 | `fee_full_sector_moves_the_live_blocks` |
+| SRS_Fee_00004 | `Fee_Read` 校验记录头里的数据 CRC，不符或块无有效记录时作业结果 `MEMIF_BLOCK_INCONSISTENT`；`Fee_InvalidateBlock` 清记录状态字节，`Fee_EraseImmediateBlock` 只清索引 | `fee_corrupted_data_is_reported`、`fee_invalidate_makes_the_block_inconsistent` |
+| SRS_NvM_00001 | `NvM_WriteBlock`/`NvM_ReadBlock` 入队并置 `NVM_REQ_PENDING`，`NvM_MainFunction` 先执行一个写再执行一个读；写入 RAM 块或给定缓冲，读出到 RAM 块或给定缓冲 | `nvm_write_then_read_through_the_ram_blocks`、`nvm_write_uses_the_ram_block_when_no_buffer_is_given` |
+| SRS_NvM_00002 | 描述符配置了冗余 Fee 块时写两份，读时主副本不一致就读冗余副本 | `nvm_redundant_block_covers_a_corrupted_copy` |
+| SRS_NvM_00003 | 启动后从未写过的块读到不一致数据时，有初值就复制初值并报 `NVM_REQ_OK`；没有初值报 `NVM_REQ_INTEGRITY_FAILED`；只读块拒绝写 | `nvm_initial_values_at_the_first_start`、`nvm_read_only_block_refuses_writes` |
+| SRS_NvM_00004 | `NvM_CancelJobs` 清空队列并置 `NVM_REQ_CANCELED`；`NvM_InvalidateNvBlock` 使主、冗余两个 Fee 块失效；未初始化时所有服务报告 `NVM_E_UNINIT`；作业结束时调用配置的回调 | `nvm_cancel_jobs_and_invalidate`、`nvm_services_before_init_report_uninit` |
+| SRS_Crypto_00001 | `Crypto_Init` 绑定引擎并清空全部密钥槽；未初始化时所有服务报告 `CRYPTO_E_UNINIT`；引擎工作区大于 `CRYPTO_ENGINE_CONTEXT_SIZE` 报告 `CRYPTO_E_NOT_SUPPORTED` | `init_rejects_a_missing_or_oversized_engine`、`services_before_init_report_uninit` |
+| SRS_Crypto_00002 | 密钥槽：导入（长度 1..`CRYPTO_KEY_LENGTH_MAX`、用途位非零、槽空闲）、生成（引擎随机数）、复制（源槽须有 `CRYPTO_KEY_USAGE_EXPORT` 位）、导出（须有 `CRYPTO_KEY_USAGE_EXPORT` 位）、擦除、查询；每次导入、复制、生成或擦除使该槽的代数加一，代数在 `Crypto_DeInit` 后保留 | `key_import_enforces_slot_and_length_rules`、`key_copy_and_export_rules`、`key_erase_frees_slot_and_counts_generations`、`random_and_generated_keys` |
+| SRS_Crypto_00003 | 对称操作按用途位检查密钥：加解密用 `CRYPTO_KEY_USAGE_ENCRYPT`/`CRYPTO_KEY_USAGE_DECRYPT`，MAC 生成与校验分别用 `CRYPTO_KEY_USAGE_MAC_GENERATE`/`CRYPTO_KEY_USAGE_MAC_VERIFY`；密钥长度不符或用途位缺失报告 `CRYPTO_E_KEY_NOT_ALLOWED` | `operations_check_slot_presence_and_usage` |
+| SRS_Crypto_00004 | AES-128-CBC（SP 800-38A）、AES-CMAC（RFC 4493）、AES-128-GCM（NIST GCM 测试向量，含附加认证数据）、SHA-256（FIPS 180-4）、HMAC-SHA-256（RFC 4231）结果与公开测试向量一致；SHA-256 可分三段计算 | `aes_cbc_matches_sp800_38a`、`cmac_generate_and_verify_with_truncated_tag`、`gcm_round_trip_with_aad_and_bad_tag`、`sha256_single_and_multi_part`、`hmac_matches_rfc4231_case2` |
+| SRS_Crypto_00005 | CMAC 与 HMAC 可按 1..全长截断：生成时写出前 `TagLength` 字节，校验时只比较这些字节，比较为恒定时间；不符报告 `CRYPTO_E_VERIFY_FAILED`；GCM 解密校验 16 字节标签 | `cmac_generate_and_verify_with_truncated_tag`、`gcm_round_trip_with_aad_and_bad_tag` |
+| SRS_Crypto_00006 | 同一时刻只运行一个分段哈希：`Crypto_HashStart` 二次调用、哈希进行中的 `Crypto_Sha256`、未开始时的 `Crypto_HashUpdate`/`Crypto_HashFinish` 报告 `CRYPTO_E_BUSY` | `sha256_single_and_multi_part` |
+| SRS_Crypto_00007 | `Crypto_KeyDerive` 以 HMAC-SHA-256（主密钥，Info）的前 L 字节派生新密钥：主密钥须有 `CRYPTO_KEY_USAGE_DERIVE` 位，派生密钥不得带 `CRYPTO_KEY_USAGE_EXPORT` 位，目标槽须空闲，结果只取决于主密钥与 Info | `key_derive_is_deterministic_and_bound_to_the_master` |
+| SRS_Crypto_00008 | 引擎缺少某个算法时对应服务报告 `CRYPTO_E_NOT_SUPPORTED`，引擎返回失败报告 `CRYPTO_E_ENGINE_FAILED` | `engine_without_an_algorithm_reports_not_supported` |
+| SRS_Crypto_00009 | ECDSA P-256：`Crypto_EcdsaSign` 以私钥（须有 `CRYPTO_KEY_USAGE_SIGNATURE_GENERATE` 位）对 32 字节摘要签名，`Crypto_EcdsaVerify` 以公钥（须有 `CRYPTO_KEY_USAGE_SIGNATURE_VERIFY` 位）校验，签名为 r‖s 各 32 字节；摘要按 FIPS 186-4 取左 256 位；参考引擎接受 RFC 6979 A.2.5 的签名，签名后校验通过，改动摘要或签名任一位校验失败并报告 `CRYPTO_E_VERIFY_FAILED`；私钥长度不是 32 字节、公钥长度不是 64 字节或公钥不在曲线上时服务失败 | `ecdsa_verify_accepts_the_rfc6979_vector_and_rejects_changes`、`ecdsa_sign_and_verify_round_trip` |
+| SRS_SecCert_00001 | `SecCert_Verify` 校验证书格式（魔数 `CHASCERT`、版本 1、头长 96、保留标志为 0）、有效期（含两端）与信任锚对 SHA-256(头) 的 ECDSA 签名，全部通过才返回证书里的公钥；空指针、过期、任一字节改动、用非信任锚的槽验签都拒绝 | `certificate_round_trip`、`certificate_outside_its_window_is_rejected`、`changed_certificate_is_rejected`、`certificate_of_another_anchor_or_role_is_recognised` |
+| SRS_SecCert_00002 | `SecCert_BuildHeader` 与 `SecCert_Sign` 供工具和测试签发证书：角色（测试者 1、下级 CA 2）、序列号、有效期与公钥写入固定头，签名写在头后；`SecCert_GetRole` 读角色，调用方决定接受哪种角色 | `certificate_round_trip`、`certificate_of_another_anchor_or_role_is_recognised` |
+| SRS_SecOC_00001 | `SecOC_Init` 检查配置（新鲜值长度 1..4、认证信息长度为 4..16 的偶数、收发表无重复标识、缓冲区容纳最长报文），不合法报告 `SECOC_E_INIT_FAILED` 并保持未初始化；初始化把发送计数清零、接收状态置为未校验 | `configuration_rules_are_checked_at_init` |
+| SRS_SecOC_00002 | 发送：`SecOC_IfTransmit` 在认证 PDU 后附加新鲜值的低字节和截断的 AES-CMAC；MAC 的输入是数据标识、完整新鲜值和认证 PDU；每个 PDU 的计数在每次发送后加一；报文超过配置长度报告 `SECOC_E_INVALID_LENGTH`，密钥服务失败报告 `SECOC_E_CRYPTO_FAILURE`；受保护 PDU 经 `PduR_SecOCTransmit` 交给总线接口 | `transmit_builds_the_secured_pdu` |
+| SRS_SecOC_00003 | 接收：`SecOC_RxIndication` 只把收到的受保护 PDU 拷贝进该 PDU 的缓冲区（每个 PDU 一个，第二个未校验的报文丢弃），长度不足或超长直接判为失败；`SecOC_MainFunction` 重建完整新鲜值并校验 | `receive_verifies_and_forwards_the_authentic_pdu`、`second_frame_before_the_verification_is_dropped`、`malformed_frames_fail_without_a_verification` |
+| SRS_SecOC_00004 | 校验：接收方以上一次接受的新鲜值为基准重建完整值，低于或等于上一次接受值的报文、被篡改的报文、用其他密钥保护的报文都判为失败并丢弃；认证信息恒定时间比较；通过校验的认证 PDU 经 `PduR_SecOCIfRxIndication` 交给路由表指定的模块 | `replay_tamper_and_other_key_are_rejected` |
+| SRS_SecOC_00005 | `SecOC_VerificationStatus` 返回某个接收 PDU 的最近一次校验结果（未校验、成功、失败）；未初始化、空指针、未知标识报告开发错误 | `services_report_development_errors` |
+| SRS_PduR_00006 | `PduR_SecOCTransmit` 与 `PduR_SecOCIfRxIndication` 按（来源、标识）路由受保护 PDU 与认证 PDU；CAN 接口的接收指示与发送确认按路由交给 `SecOC_RxIndication`、`SecOC_TxConfirmation` | `test_secoc.c` |
+| SRS_IdsM_00001 | `IdsM_Init` 检查配置（五张表的计数与状态数组一致、每条规则的上限和窗口不为零、同一张表里没有重复的对象），不合法报告 `IDSM_E_INIT_FAILED` 并保持未初始化；初始化清零全部计数器 | `configuration_rules_are_checked_at_init` |
+| SRS_IdsM_00002 | 总线：`CanIf` 在控制器 bus-off 后调用 `IdsM_BusOffNotification`，在收到没有接收 PDU 的帧时调用 `IdsM_UnexpectedFrame`；事件的限定值分别是控制器号和 CAN 标识 | `bus_off_storm_raises_an_event_per_limit`、`unexpected_frames_carry_the_identifier` |
+| SRS_IdsM_00003 | 限流：`CanIf` 每收到一帧调用 `IdsM_RxIndication`，监视该接收 PDU 的规则计数，事件的限定值是接收 PDU 标识 | `frames_of_a_pdu_raise_a_rate_event` |
+| SRS_IdsM_00004 | 诊断滥用：`Dcm` 在比对 0x27 的密钥后调用 `IdsM_SecurityAccess`，只有被拒绝的密钥计数，事件的限定值是安全等级 | `rejected_keys_raise_an_event_and_accepted_keys_do_not_count` |
+| SRS_IdsM_00005 | 报文安全：`SecOC` 在每次校验后调用 `IdsM_SecOCResult`，只有校验失败的报文计数，事件的限定值是 SecOC 接收 PDU 标识 | `rejected_secured_pdus_raise_an_event` |
+| SRS_IdsM_00006 | 窗口：每条规则在窗口内允许 `IdsMMaxCount` 次事件，达到上限时产生一个事件并重新开始一个窗口；`IdsM_MainFunction` 每调用一次窗口前进一格，安静的窗口清零计数器；未初始化时传感器静默忽略，`IdsM_MainFunction` 报告 `IDSM_E_UNINIT` | `bus_off_storm_raises_an_event_per_limit`、`sensors_are_ignored_before_init` |
+| SRS_IdsM_00007 | 事件格式与 `powertrain` 的 `IdsM` 相同：种类、规则序号、计数、限定值；事件交给配置里的项目反应函数，并由 `IdsM_GetLastEvent` 读取最近一次事件；没有事件、未初始化、空指针返回 `E_NOT_OK` 并报告相应的开发错误 | `services_report_development_errors` |
+| SRS_Fbl_00001 | `Fbl_Init` 检查配置（槽数 1..`FBL_SLOT_COUNT`、槽大小非零、入口在槽内、槽互不重叠、验签密钥号非零、两个回调非空），不合法报告 `FBL_E_INIT_FAILED` 并保持未初始化；初始化把每个槽置为未验证 | `init_rejects_impossible_configurations` |
+| SRS_Fbl_00002 | `Fbl_VerifyImage` 按 256 字节分块读出镜像头、负载与签名，对头和负载做 SHA-256 后用配置的密钥验签，结果和状态记在槽里；重复调用以最后一次为准；`Fbl_GetImageState` 与 `Fbl_GetVerifyResult` 返回该槽最近一次的结果 | `valid_image_is_verified_and_started`、`changed_payload_byte_is_rejected`、`changed_header_field_is_rejected`、`erased_slot_is_empty` |
+| SRS_Fbl_00003 | 头部检查在任何字节被哈希之前完成：魔数 `CHASIMG`、格式版本 1、头长度 64、镜像长度在头长与槽大小之间且为 8 的倍数；不满足时分别报告 `FBL_VERIFY_NO_HEADER` 或 `FBL_VERIFY_BAD_LENGTH`，槽的前 16 字节全为 0xFF 时报告 `FBL_VERIFY_EMPTY_SLOT` | `length_outside_the_slot_is_rejected`、`erased_slot_is_empty` |
+| SRS_Fbl_00004 | 完整性与防回滚：头部的完整标志未置位报告 `FBL_VERIFY_INCOMPLETE`；头部的安全版本低于配置回调给出的最小版本报告 `FBL_VERIFY_ROLLBACK`；安全版本是签名覆盖的一部分，改动它使验签失败（`FBL_VERIFY_SIGNATURE_REJECTED`） | `incomplete_image_is_rejected`、`changed_header_field_is_rejected` |
+| SRS_Fbl_00005 | `Fbl_StartApplication` 只在槽的最近一次验证成功后调用配置的启动回调，其他状态返回 `FBL_E_NOT_VERIFIED`；验证失败的镜像不能启动 | `valid_image_is_verified_and_started`、`second_slot_starts_when_the_first_is_damaged` |
+| SRS_Fbl_00006 | `Fbl_Prog_Init` 绑定配置（目标槽存在、擦除块非零）；`Fbl_Prog_RequestDownload` 只接受落在目标槽内、从擦除块开始的范围，经 `Fls_Erase` 擦除后打开下载；`Fbl_Prog_TransferData` 只写“已写字节之后”的地址且不超宣布长度；`Fbl_Prog_RequestTransferExit` 要求宣布的字节全部写完；无下载回 0x24，范围错回 0x31，`Fls` 失败回 0x72 | `prog_init_rejects_unusable_configurations`、`download_stays_inside_the_target_slot`、`download_erases_writes_and_exits_completely` |
+| SRS_Fbl_00007 | 编程依赖检查例程 0xFF01：只接受启动且无选项，结果由项目回调决定，不通过回 0x22；停止、请求结果、未知例程回 0x31，带选项回 0x13 | `routines_reject_what_they_do_not_do` |
+| SRS_Fbl_00008 | 存储检查例程 0xFF02：对目标槽运行 `Fbl_VerifyImage`，应答 1 字节结果（0 为通过，否则为 `Fbl_VerifyResultType`）；通过后读取镜像的安全版本并经项目回调持久化为防回滚计数，之后的验签按新计数拒绝旧镜像；计数提交失败回 0x72 | `memory_check_verifies_the_download_and_raises_the_counter`、`memory_check_reports_a_damaged_download` |
+| SRS_CanTp_00001 | 栈按 ISO 15765-2 提供单帧和多帧的发送与接收，支持标准和扩展寻址 | `test_cantp.c` |
+| SRS_CanTp_00002 | 发送：`CanTp_Transmit` 按长度发出单帧或首帧，首帧之后按接收方的流控帧（块大小、STmin）发送连续帧，每帧都等待 CAN 接口的确认 | `multi_frame_transmission_respects_block_size_and_stmin` |
+| SRS_CanTp_00003 | 接收：首帧到达时向上层申请缓冲区，申请不到时回复 OVFL 并丢弃；缓冲区分块消费，每块结束发 CTS 流控帧 | `multi_frame_reception_sends_flow_control_per_block`、`upper_layer_overflow_answers_with_flow_control_overflow` |
+| SRS_CanTp_00004 | 功能寻址的 N-SDU 只接收单帧，多帧首帧被忽略 | `functional_first_frame_is_ignored`、`functional_single_frame_is_delivered` |
+| SRS_CanTp_00005 | 定时：发送侧监视 N_As（帧确认）和 N_Bs（等待流控），接收侧监视 N_Cr（等待连续帧）；任一超时都向上层报告 E_NOT_OK | `nbs_timeout_aborts_transmission`、`ncr_timeout_aborts_reception` |
+| SRS_CanTp_00006 | 序列号错误的连续帧使接收失败并回复 OVFL；接收方连续发 WAIT 超过配置次数时发送失败 | `wrong_sequence_number_aborts_reception_with_overflow`、`flow_control_wait_twice_then_overflow_aborts_transmission` |
+| SRS_CanTp_00007 | 接收过程中可通过 `CanTp_ChangeParameter` 修改下一个流控帧的块大小和 STmin；可用 `CanTp_CancelTransmitRequest`、`CanTp_CancelReceiveRequest` 取消进行中的传输 | `change_parameter_applies_to_next_flow_control_frame`、`cancel_transmit_stops_without_confirmation` |
+| SRS_Bridge_00001 | 片间链路：MCU 与 SoC 之间按统一的信封传输整条 SOME/IP 报文和原始数据块，信封为 20 字节头 + 负载 + CRC32；头部的起点固定为 `B5 5A C3 3C`，版本 1，标志位（E2E 尾部、原始数据），通道（服务号或原始数据通道号），负载长度，序号和时间戳；CRC32 为 IEEE 802.3 变体，覆盖版本到负载末尾，大端存放。两端的信封与 `Bridge_Types.h`、`Bridge.h` 一致 | `transmit_builds_the_documented_frame` |
+| SRS_Bridge_00002 | 模块以 `Bridge_Init` 绑定配置：写回调、轮询读回调（可空）、时间回调（可空）、上层接收回调和静态路由表；配置不合法（写回调或接收回调为空、路由数与路由表不符）报告 `BRIDGE_E_CONFIG` 并保持未初始化 | `development_errors_are_reported` |
+| SRS_Bridge_00003 | 生命周期：`Bridge_Init` 置零计数器、序号从 0 起、接收器进入寻找起点状态，重复初始化报告 `BRIDGE_E_REINIT`；`Bridge_DeInit` 解除配置 | `development_errors_are_reported` |
+| SRS_Bridge_00004 | 发送：`Bridge_Transmit` 只接受路由表中的通道，长度 1..`BRIDGE_PAYLOAD_MAX`，否则分别报告 `BRIDGE_E_PARAM_SERVICE`、`BRIDGE_E_PARAM_LENGTH`；帧的序号逐帧加一并在 0xFFFF 回绕，时间戳取时间回调（无则 0）；传输写回调拒绝时返回 `E_NOT_OK` 且不计入已发帧数 | `transmit_builds_the_documented_frame`、`sequence_grows_with_every_frame` |
+| SRS_Bridge_00005 | 路由：路由表的每一项是通道号和方向（对端提供 / 本端提供）；发送时通道必须在表中，接收时不在表中的帧计入 `FramesRejected` 且不交给上层 | `unrouted_channel_is_refused_on_both_sides` |
+| SRS_Bridge_00006 | 接收：`Bridge_Receive` 把传输送来的字节放入接收环（可一次一帧、也可逐字节），从环头解析；帧前的非起点字节跳过；`Bridge_MainFunction` 轮询读回调直到无数据 | `receive_delivers_one_frame_whole_and_byte_by_byte`、`noise_before_a_frame_is_skipped`、`polled_transport_feeds_the_receiver` |
+| SRS_Bridge_00007 | 校验：版本、标志位、负载长度不合法或 CRC32 不符的帧计入 `FramesCorrupted`，解析器从该帧起点之后一个字节继续寻找，紧随其后的合法帧仍被接收 | `malformed_header_is_counted`、`corrupted_crc_costs_one_byte_and_the_next_frame_is_found` |
+| SRS_Bridge_00008 | 序号：接收方记录期望的下一个序号，序号不连续的帧计入 `FramesOutOfSequence` 但照常交付；序号在 0xFFFF 回绕 | `out_of_sequence_frames_are_counted_not_dropped` |
+| SRS_Bridge_00009 | E2E：`Bridge_SetProtection` 安装一对保护/校验钩子（成对，否则报告 `BRIDGE_E_PARAM_POINTER`）；发送时钩子把尾部追加到负载之后并置 E2E 标志，接收时校验失败的帧计入 `FramesUnprotected` 且不交付 | `protection_appends_and_checks_a_trailer` |
+| SRS_Bridge_00010 | 统计与异常：`Bridge_GetStatistics` 返回已发、已收、损坏、乱序、溢出字节、被拒通道、保护失败七类计数；接收环放不下的字节计入 `BytesOverflown` 并丢弃环内不完整的内容 | `full_receive_buffer_drops_what_it_holds` |"))

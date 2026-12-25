@@ -129,6 +129,66 @@
 #undef PDUR_STOP_SEC_CODE
 #endif
 
+/* Ethernet driver interface (Eth) */
+#ifdef ETH_START_SEC_CODE
+#undef ETH_START_SEC_CODE
+#endif
+
+#ifdef ETH_STOP_SEC_CODE
+#undef ETH_STOP_SEC_CODE
+#endif
+
+/* Ethernet interface (EthIf) */
+#ifdef ETHIF_START_SEC_CODE
+#undef ETHIF_START_SEC_CODE
+#endif
+
+#ifdef ETHIF_STOP_SEC_CODE
+#undef ETHIF_STOP_SEC_CODE
+#endif
+
+#ifdef ETHIF_START_SEC_VAR_ZERO_INIT_8
+#undef ETHIF_START_SEC_VAR_ZERO_INIT_8
+#endif
+
+#ifdef ETHIF_STOP_SEC_VAR_ZERO_INIT_8
+#undef ETHIF_STOP_SEC_VAR_ZERO_INIT_8
+#endif
+
+/* TCP/IP abstraction (TcpIp) */
+#ifdef TCPIP_START_SEC_CODE
+#undef TCPIP_START_SEC_CODE
+#endif
+
+#ifdef TCPIP_STOP_SEC_CODE
+#undef TCPIP_STOP_SEC_CODE
+#endif
+
+#ifdef TCPIP_START_SEC_VAR_ZERO_INIT_8
+#undef TCPIP_START_SEC_VAR_ZERO_INIT_8
+#endif
+
+#ifdef TCPIP_STOP_SEC_VAR_ZERO_INIT_8
+#undef TCPIP_STOP_SEC_VAR_ZERO_INIT_8
+#endif
+
+/* Socket adaptor (SoAd) */
+#ifdef SOAD_START_SEC_CODE
+#undef SOAD_START_SEC_CODE
+#endif
+
+#ifdef SOAD_STOP_SEC_CODE
+#undef SOAD_STOP_SEC_CODE
+#endif
+
+#ifdef SOAD_START_SEC_VAR_ZERO_INIT_8
+#undef SOAD_START_SEC_VAR_ZERO_INIT_8
+#endif
+
+#ifdef SOAD_STOP_SEC_VAR_ZERO_INIT_8
+#undef SOAD_STOP_SEC_VAR_ZERO_INIT_8
+#endif
+
 /* Diagnostic manager (Dcm) */
 
 /* Executable code */

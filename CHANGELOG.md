@@ -6,6 +6,10 @@
 
 ### Added
 
+- `Eth` 驱动接口（AUTOSAR SWS Eth Driver）：控制器模式、链路速率与双工、MII 寄存器、物理地址过滤、按缓冲区交接的发送与推送的接收；`ports/host/Eth_Host.c` 是主机参考驱动。
+- `EthIf`（AUTOSAR SWS Eth Interface）：控制器模式与发送状态、链路和物理地址服务、带 VLAN 标签插入（发送）与就地剥离（接收）的发送缓冲区、按 EtherType 向配置的用户分发接收帧、发送确认回调；主机测试 `test/test_ethif.c`，配置样例在 `test/config/ethif`（手写，待 `casting` 生成）。
+- `TcpIp`（AUTOSAR SWS TcpIp）：套接字抽象，协议栈做成可插拔引擎（`TcpIp_EngineType`，对应 SWS 的 TCP/IP Stack adaptation 边界），引擎事件在 `TcpIp_MainFunction` 上报并转给 `SoAd`；服务 `Init`、`IpConfig`、`GetState`、`GetLocalAddr`、`Socket`、`Bind`、`Listen`、`Connect`、`JoinMulticast`、`Send`、`SendTo`、`Close`，接收只推送；`ports/host/TcpIp_Loopback.c` 是主机参考引擎，测试侧用 `TcpIp_Loop_Tester*` 连接、收发和关闭。
+- `SoAd`（AUTOSAR SWS SoAd）：套接字连接组（TCP 监听组持一个监听套接字和若干已接受连接，客户端组与 UDP 组一条），`SoAd_IfTransmit`、`SoAd_TpTransmit`、`SoAd_Connect`、`SoAd_Close`、`SoAd_GetRemoteAddr`，接收和发送确认走组回调，UDP 应答回到发送方；主机测试 `test/test_tcpip.c`，配置样例在 `test/config/tcpip`（手写，待 `casting` 生成）。
 - `Bridge`：MCU 与同一 ECU 内 SoC 之间的片间链路。统一信封（起点 `B5 5A C3 3C`、版本、标志、通道、长度、序号、同步时间戳、CRC32 IEEE 802.3），整条 SOME/IP 报文或原始数据块作为负载；静态路由表；接收环按字节重新同步，坏帧只丢一个字节；序号只计数不丢帧；可选 E2E 钩子；七类计数。`ports/host/Bridge_Udp.c` 为开发主机上的 UDP 参考传输。与 powertrain 的 `Bridge`（#54）共用信封和 `Bridge_Types.h`，两仓以同一条黄金帧验证。Closes #23
 
 - `Dcm` `0x27` 非对称变体（ISO 14229-1:2020）：0x07 `requestProofOfOwnership` 回算法标识和随机挑战，0x08 `proofOfOwnershipZero` 携带 `SecCert` 证书和对 SHA-256(`CHASPOO` || 挑战 || 证书) 的 ECDSA 签名，证书经信任锚验证后用其公钥验签，通过即授予 `DcmAuthLevel`。挑战一次即废，失败按错误密钥计入 `DcmSecurityAttemptsMax`，支持抑制正响应；`DcmAuthLevel` 为 0 时回 0x12。
