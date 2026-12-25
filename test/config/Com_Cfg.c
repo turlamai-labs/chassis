@@ -16,7 +16,7 @@
  *   The file is written by hand: the casting schema of Com does not exist
  *   yet, and tools/joint-build.rkt keeps the files casting does not
  *   generate.
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra MISRA C:2012 compliant. Deviations: none.

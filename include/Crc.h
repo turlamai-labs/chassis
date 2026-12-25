@@ -11,7 +11,7 @@
  *   data, pass the previous result as the start value. For the reference string "123456789" the
  *   results are 0x37, 0x29B1 and 0xFC891918.
  * @srs SRS_Crc_00001
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra MISRA C:2012 compliant. Deviations: none.

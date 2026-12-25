@@ -17,7 +17,7 @@
  *   A frame that is malformed or not addressed to this ECU is ignored
  *   silently. A message that was started and then fails is reported to
  *   the upper layer with E_NOT_OK.
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra MISRA C:2012 compliant. Deviations: none.

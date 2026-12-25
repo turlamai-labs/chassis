@@ -1,6 +1,6 @@
 # Chassis agent contract
 
-私有仓库。车规基础软件栈（C / CAN、LIN、以太网、诊断、存储、FBL），版权人 Ren Ji (ren.ji)。
+公开仓库，Apache-2.0 许可。车规基础软件栈（C / CAN、LIN、以太网、诊断、存储、FBL），版权人 Ren Ji (ren.ji)。
 
 ## 必读真源
 

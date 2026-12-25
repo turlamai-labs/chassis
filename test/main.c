@@ -2,7 +2,7 @@
  * @file main.c
  * @module Test
  * @brief Runner that executes every test list of the host unit tests.
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra Host-only test code. Not subject to MISRA C:2012.

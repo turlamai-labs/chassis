@@ -12,7 +12,7 @@
  *   another port identity are ignored. Frames shorter than their message
  *   are reported as invalid PDUs.
  * @srs SRS_EthTSyn_00002 SRS_EthTSyn_00003 SRS_EthTSyn_00004 SRS_EthTSyn_00005 SRS_EthTSyn_00006 SRS_EthTSyn_00007
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra MISRA C:2012 compliant. Deviations: none.
@@ -326,7 +326,7 @@ static Std_ReturnType EthTSyn_SendPdelayReq(uint8 index)
             data[offset] = 0U;
         }
         data[12] = (uint8)(ETHTSYN_FRAME_TYPE >> 8);
-        data[13] = (uint8)ETHTSYN_FRAME_TYPE;
+        data[13] = (uint8)(ETHTSYN_FRAME_TYPE & 0xFFU);
         msg[0] = ETHTSYN_MSG_PDELAY_REQ;
         EthTSyn_Write16(msg, ETHTSYN_OFF_LENGTH, (uint16)(ETHTSYN_LEN_PDELAY_REQ - 14U));
         msg[ETHTSYN_OFF_DOMAIN] = domain->EthTSynDomainId;

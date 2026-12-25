@@ -4,7 +4,7 @@
  * @brief Reaction callback of the host tests for the intrusion detection manager.
  * @description
  *   The generated IdsM_Cfg.c names this callback; test_idsm.c defines it.
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra Host-only test code. Not subject to MISRA C:2012.

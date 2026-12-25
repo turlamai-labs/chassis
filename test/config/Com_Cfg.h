@@ -7,7 +7,7 @@
  *   test configuration: four transmit and four receive I-PDUs of at most
  *   eight bytes, sixteen signals and four I-PDU groups. One tick of the
  *   main functions is one millisecond.
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra MISRA C:2012 compliant. Deviations: none.

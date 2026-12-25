@@ -9,7 +9,7 @@
    send and records the indications and confirmations. Time is advanced
  *   with Dcm_Stub_Run, which confirms the frames the stack queued and
  *   calls CanTp_MainFunction every ten milliseconds.
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra Host-only test code. Not subject to MISRA C:2012.

@@ -5,7 +5,7 @@
  * @description Sockets of the configuration opened on TcpIp, connections
  *   of the listen groups assigned to accepted sockets, data sent on the
  *   connection the user chose and received data handed to its callback.
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra MISRA C:2012 compliant. Deviations: none.

@@ -5,7 +5,7 @@
  * @description
  *   The tests work on the simulated flash of the host port: they look at
  *   its bytes, count the erase and write jobs and reset it to start over.
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra Host-only test code. Not subject to MISRA C:2012.

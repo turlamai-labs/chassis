@@ -8,7 +8,7 @@
  *   scales the advance in parts per million. The counters implement the
  *   port of StbM.h so the module is tested against the same calls a real
  *   counter driver makes.
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra Host-only test code. Not subject to MISRA C:2012.

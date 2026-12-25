@@ -13,7 +13,7 @@
  *   with turlamai/powertrain: the same operations and key flags exist
  *   on both sides; a verification failure is CRYPTO_E_VERIFY_FAILED,
  *   the counterpart of CORE_E_STATE_VIOLATION.
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra MISRA C:2012 compliant. Deviations: none.

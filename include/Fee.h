@@ -10,7 +10,7 @@
  *   and the other sectors are erased, so the wear spreads over the
  *   sectors. Every service runs its job to completion before it returns;
  *   the job result is kept for Fee_GetJobResult.
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra MISRA C:2012 compliant. Deviations: none.

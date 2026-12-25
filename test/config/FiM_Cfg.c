@@ -8,7 +8,7 @@
  *   event failed in the cycle or is pending, the comfort functions watch
  *   the undervoltage while it failed in the cycle and the high side output
  *   watches the short circuit only once it is confirmed.
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra MISRA C:2012 compliant. Deviations: none.

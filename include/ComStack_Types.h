@@ -8,7 +8,7 @@
  *   AUTOSAR SWS so that a module of this stack can be replaced by, or
  *   replace, a module of a commercial AUTOSAR stack without changes in
  *   the modules above or below it.
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra MISRA C:2012 compliant. Deviations: none.

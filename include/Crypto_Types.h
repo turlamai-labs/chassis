@@ -13,7 +13,7 @@
  *   slot table. Nothing is allocated at run time. This is the MCU half
  *   of the contract shared with turlamai/powertrain: the same
  *   operations, key flags and slot state exist on both sides.
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra MISRA C:2012 compliant. Deviations: none.

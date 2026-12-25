@@ -11,7 +11,7 @@
  *   The hardware parameters behind a baud rate (bit timing, sample
  *   point, transceiver settings) belong to the driver of the project;
  *   the stack only sees the baud rate in bits per second.
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra MISRA C:2012 compliant. Deviations: none.

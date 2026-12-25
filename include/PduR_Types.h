@@ -14,7 +14,7 @@
  *   CAN interface in one route and an N-SDU of the transport protocol in
  *   another. Every key appears once; PduR_Init refuses a table with a
  *   duplicate key.
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra MISRA C:2012 compliant. Deviations: none.

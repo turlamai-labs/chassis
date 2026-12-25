@@ -8,7 +8,7 @@
  *   project implements once. Reading data identifiers and checking keys
  *   are configured per row (Dcm_Types.h) and therefore not part of this
  *   file.
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.2.0
  * @misra MISRA C:2012 compliant. Deviations: none.

@@ -11,7 +11,7 @@
  *
  *   The module stores no PDU. Data is passed on with the pointers of the
  *   call; the result of the destination module is returned unchanged.
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra MISRA C:2012 compliant. Deviations: none.

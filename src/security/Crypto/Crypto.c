@@ -12,7 +12,7 @@
  *   refuses a second hash while one runs. Nothing is allocated at run
  *   time.
  * @srs SRS_Crypto_00001 SRS_Crypto_00002 SRS_Crypto_00003 SRS_Crypto_00004 SRS_Crypto_00005 SRS_Crypto_00006 SRS_Crypto_00007 SRS_Crypto_00008
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra MISRA C:2012 compliant. Deviations: none.

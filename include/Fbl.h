@@ -16,7 +16,7 @@
  *   image cannot be installed to undo a fix. The verification is
  *   synchronous and blocking: the FBL runs it before the scheduler
  *   and the communication start.
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra MISRA C:2012 compliant. Deviations: none.

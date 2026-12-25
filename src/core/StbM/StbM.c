@@ -14,7 +14,7 @@
  *   and resets the rate correction. StbM_MainFunction counts the
  *   synchronisation timeouts.
  * @srs SRS_StbM_00001 SRS_StbM_00002 SRS_StbM_00003 SRS_StbM_00004 SRS_StbM_00005 SRS_StbM_00006 SRS_StbM_00007 SRS_StbM_00008 SRS_StbM_00009 SRS_StbM_00010
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra MISRA C:2012 compliant. Deviations: none.

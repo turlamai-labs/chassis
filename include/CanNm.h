@@ -15,7 +15,7 @@
  *   calls of CanNm_MainFunction. NM PDUs travel over the PDU router
  *   (PduR_CanNmTransmit, PduR_CanIfRxIndication, PduR_CanIfTxConfirmation).
  * @srs SRS_CanNm_00001 SRS_CanNm_00002 SRS_CanNm_00003 SRS_CanNm_00004 SRS_CanNm_00005 SRS_CanNm_00006 SRS_CanNm_00007 SRS_CanNm_00008 SRS_CanNm_00009 SRS_CanNm_00010
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra MISRA C:2012 compliant. Deviations: none.
