@@ -3,8 +3,8 @@
 ;;   racket <casting>/casting-cli.rkt generate path=test/config/dcm.rkt out=<dir> modules=Dcm
 ;;   cp <dir>/Dcm_Cfg.[ch] test/config
 ;;
-;; Dcm_Cfg.h and Dcm_Cfg.c in this directory are the result; regenerate
-;; them after changing this file or the Dcm schema of casting.
+;; Dcm_Cfg.h and Dcm_Cfg.c in this directory are the result of casting
+;; 0.7.0; regenerate them after changing this file or the Dcm schema.
 (ecu chassis-test
   (module Dcm
     ;; Declares the callbacks the tables below refer to.
@@ -24,10 +24,15 @@
     (session extended (id #x03))
     (security level-1 (level #x01) (get-seed Dcm_Cbk_Stub_GetSeed) (compare-key Dcm_Cbk_Stub_CompareKey))
     (did version-info (number #xF190) (read Dcm_Cbk_Stub_ReadDid))
-    (did secret (number #x0203) (sessions (extended)) (security (level-1)) (read Dcm_Cbk_Stub_ReadDid))
+    (did secret (number #x0203) (sessions (extended)) (security (level-1)) (read Dcm_Cbk_Stub_ReadDid) (write-security (level-1)) (write Dcm_Cbk_Stub_WriteSecret))
     (service session-control (sid #x10) (min-length 2) (suppression #t) (handler Dcm_DspSessionControl))
     (service ecu-reset (sid #x11) (min-length 2) (handler Dcm_DspEcuReset))
     (service clear-dtc (sid #x14) (min-length 4) (handler Dcm_DspClearDiagnosticInformation))
     (service read-data-by-id (sid #x22) (min-length 3) (handler Dcm_DspReadDataByIdentifier))
     (service security-access (sid #x27) (sessions (default extended)) (min-length 2) (handler Dcm_DspSecurityAccess))
-    (service tester-present (sid #x3E) (min-length 2) (suppression #t) (handler Dcm_DspTesterPresent))))
+    (service tester-present (sid #x3E) (min-length 2) (suppression #t) (handler Dcm_DspTesterPresent))
+    (service write-data-by-id (sid #x2E) (min-length 4) (handler Dcm_DspWriteDataByIdentifier))
+    (service communication-control (sid #x28) (min-length 3) (suppression #t) (handler Dcm_DspCommunicationControl))
+    (service read-dtc-information (sid #x19) (min-length 3) (handler Dcm_DspReadDtcInformation))
+    (service routine-control (sid #x31) (min-length 4) (handler Dcm_DspRoutineControl))
+    (service io-control-by-id (sid #x2F) (min-length 4) (handler Dcm_DspInputOutputControlByIdentifier))))

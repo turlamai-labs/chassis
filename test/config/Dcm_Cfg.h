@@ -21,7 +21,7 @@
 #define DCM_SESSION_ROW_COUNT (3U)
 #define DCM_SECURITY_LEVEL_COUNT (1U)
 #define DCM_DID_COUNT (2U)
-#define DCM_SERVICE_COUNT (6U)
+#define DCM_SERVICE_COUNT (11U)
 
 /* Identifiers of the configured instances towards the upper layer. */
 #define DCM_RX_SDU_DIAG_REQUEST_PHYSICAL (0U)
@@ -41,6 +41,11 @@
 #define DCM_SERVICE_READ_DATA_BY_ID (3U)
 #define DCM_SERVICE_SECURITY_ACCESS (4U)
 #define DCM_SERVICE_TESTER_PRESENT (5U)
+#define DCM_SERVICE_WRITE_DATA_BY_ID (6U)
+#define DCM_SERVICE_COMMUNICATION_CONTROL (7U)
+#define DCM_SERVICE_READ_DTC_INFORMATION (8U)
+#define DCM_SERVICE_ROUTINE_CONTROL (9U)
+#define DCM_SERVICE_IO_CONTROL_BY_ID (10U)
 
 extern const Dcm_ConfigType Dcm_Configuration;
 
