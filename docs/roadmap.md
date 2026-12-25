@@ -17,7 +17,7 @@
 3. `Dcm` 服务端第一批服务：0x10、0x11、0x22、0x27、0x28、0x2E、0x31、0x3E、0x14；`Dcm` 客户端（`Dcm_DiagRequest` 一类的请求接口），供测试、刷写工具和网关转发使用。
 4. `Fls` 驱动接口、`Fee`、`NvM`。
 5. `FBL` 最小刷写流程，CAN 通道。镜像格式、密钥槽和校验接口按下面“信息安全主线”的安全刷写设计一次到位，本阶段先接明文下载，签名与 CMAC 校验在主线里打开。
-6. `casting` 生成 `Can_Cfg`、`CanIf_Cfg`、`PduR_Cfg`、`CanTp_Cfg`、`Dcm_Cfg`；`tools/joint-build.rkt` 用生成的配置代替 `test/config/` 跑主机测试，两边的宏名和结构必须一致。
+6. `casting` 生成 `Can_Cfg`、`CanIf_Cfg`、`PduR_Cfg`、`CanTp_Cfg`、`Dcm_Cfg`；`test/config/` 的全部配置改为 `casting` 由 `chassis-test.rkt` 生成的输出，`tools/joint-build.rkt` 重新生成、比对入库文件并用生成结果跑主机测试，两仓的 CI 都跑它。
 
 验证：Vector 等现有栈的部分功能被逐一替换，每替换一个模块做一次台架回归。
 

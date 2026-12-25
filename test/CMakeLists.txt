@@ -1,8 +1,16 @@
+# Every <Module>_Cfg file of CHASSIS_CONFIG_DIR (test/config by default) is
+# the output of casting for test/config/chassis-test.rkt; the header comment
+# of that file says how to regenerate them.
+# The host tests use the C library; MSVC warns about the names it deems unsafe.
+if(MSVC)
+    add_compile_definitions(_CRT_SECURE_NO_WARNINGS)
+endif()
 add_executable(chassis_test
     harness.c
     main.c
     stubs/Dcm_Stub.c
     stubs/CanSm_Stub.c
+    stubs/NvM_Test_Cbk.c
     ../ports/host/Can_Host.c
     ../ports/host/Fls_Host.c
     ../ports/host/Crypto_Sw.c
@@ -11,9 +19,9 @@ add_executable(chassis_test
     ${CHASSIS_CONFIG_DIR}/CanIf_Cfg.c
     ${CHASSIS_CONFIG_DIR}/CanTp_Cfg.c
     ${CHASSIS_CONFIG_DIR}/PduR_Cfg.c
-    ../test/config/Dem_Cfg.c
-    ../test/config/Fee_Cfg.c
-    ../test/config/NvM_Cfg.c
+    ${CHASSIS_CONFIG_DIR}/Dem_Cfg.c
+    ${CHASSIS_CONFIG_DIR}/Fee_Cfg.c
+    ${CHASSIS_CONFIG_DIR}/NvM_Cfg.c
     test_crc.c
     test_det.c
     test_cantp.c
@@ -24,7 +32,7 @@ add_executable(chassis_test
     test_crypto.c
     test_idsm.c
     test_fbl.c
-    ../test/config/IdsM_Cfg.c)
+    ${CHASSIS_CONFIG_DIR}/IdsM_Cfg.c)
 
 target_include_directories(chassis_test PRIVATE ${CHASSIS_CONFIG_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/stubs
     ${CMAKE_CURRENT_SOURCE_DIR}/../ports/host)
@@ -39,6 +47,7 @@ add_executable(chassis_dcm_test
     main_dcm.c
     stubs/CanSm_Stub.c
     stubs/Dcm_Cbk_Stub.c
+    stubs/NvM_Test_Cbk.c
     ../ports/host/Can_Host.c
     ../ports/host/Fls_Host.c
     ../ports/host/Crypto_Sw.c
@@ -46,13 +55,11 @@ add_executable(chassis_dcm_test
     ${CHASSIS_CONFIG_DIR}/Can_Cfg.c
     ${CHASSIS_CONFIG_DIR}/CanIf_Cfg.c
     ${CHASSIS_CONFIG_DIR}/CanTp_Cfg.c
-# Dcm_Cfg.c and Dcm_Cfg.h are the output of casting for test/config/dcm.rkt
-# (the header comment of dcm.rkt says how to regenerate them).
     ${CHASSIS_CONFIG_DIR}/PduR_Cfg.c
-    ../test/config/Dcm_Cfg.c
-    ../test/config/Dem_Cfg.c
-    ../test/config/Fee_Cfg.c
-    ../test/config/NvM_Cfg.c
+    ${CHASSIS_CONFIG_DIR}/Dcm_Cfg.c
+    ${CHASSIS_CONFIG_DIR}/Dem_Cfg.c
+    ${CHASSIS_CONFIG_DIR}/Fee_Cfg.c
+    ${CHASSIS_CONFIG_DIR}/NvM_Cfg.c
     test_dcm.c
     test_fbl.c)
 

@@ -26,10 +26,10 @@
 ```bash
 cmake -S . -B build && cmake --build build && ctest --test-dir build
 racket tools/check-headers.rkt .
-racket tools/joint-build.rkt casting=<casting checkout>   # 有 casting 检出时
+racket tools/joint-build.rkt casting=<casting checkout>   # 有 casting 检出时；CI 的 joint-build 作业也跑它
 ```
 
-前两项都通过才算完成。新增模块必须同时带上单元测试。新增或改动配置表时，`test/config/` 下的样例配置必须与 casting 生成的同名文件保持同样的宏名与结构（casting 的 `examples/lidar-demo.rkt` 是同一份 ECU 配置），有 casting 检出时用 `tools/joint-build.rkt` 做联合验证。
+前两项都通过才算完成。新增模块必须同时带上单元测试。主机测试的配置输入是 `test/config/chassis-test.rkt`，`test/config/` 下其余的 `<Module>_Cfg.[ch]` 都是 casting 为它生成的输出（`Fbl_Cfg.h` 例外，casting 还不配置 FBL）：改了配置输入或 casting 的生成器，就用 casting 重新生成并把结果一起提交，不要手改生成文件。有 casting 检出时用 `tools/joint-build.rkt` 做联合验证，它重新生成、比对入库文件并跑主机测试；两仓的 CI 都跑它。
 
 ## 常用命令
 
