@@ -45,6 +45,16 @@
 | SRS_Dem_00003 | 操作周期：周期开始时清 testFailedThisOperationCycle 并重新置位 testNotCompletedThisOperationCycle，其余位保持 | `operation_cycle_clears_cycle_bits` |
 | SRS_Dem_00004 | 清除 DTC：`Dem_ClearDTC(0xFFFFFF)` 清全部事件的状态字节；否则按组（高两字节相等且组掩码命中）清除，无匹配回 `E_NOT_OK` | `clear_all_clears_every_event`、`clear_by_group_clears_matching_events_only`、`clear_without_match_fails`、`unknown_event_is_rejected`、`null_pointer_is_rejected`、`unknown_operation_cycle_is_rejected` |
 | SRS_Dem_00005 | 状态查询：`Dem_GetDTCStatusAvailability` 返回支持的位（失败位与未测试位），`Dem_GetNumberOfDTCByStatusMask` 与 `Dem_GetDTCByStatusMask` 按状态掩码计数和按序号读取；掩码 0 匹配全部事件 | `availability_reports_kept_bits`、`count_by_status_mask_counts_matching_events`、`read_by_status_mask_walks_matching_events` |
+| SRS_Fls_00001 | `Fls_Write` 只能清位：写到的字节与原来按位与；写后回读，内容与请求不符时作业结果 `MEMIF_JOB_FAILED` | `fls_programming_clears_bits_only` |
+| SRS_Fls_00002 | `Fls_Erase` 把与地址区间重叠的整个扇区复位为 0xFF；范围越界、长度为 0 或超过最大写长度回 `E_NOT_OK` | `fls_erase_resets_whole_sectors`、`fls_rejects_ranges_outside_the_area` |
+| SRS_Fee_00001 | `Fee_Init` 扫描所有扇区，按扇区头序列号找活动扇区，从最旧到最新遍历记录重建索引；没有任何扇区头时格式化：第一扇区为活动扇区，其余擦除 | `fee_init_formats_an_erased_region`、`fee_index_is_rebuilt_after_restart` |
+| SRS_Fee_00002 | `Fee_Write` 把记录（头页 + 数据，按页对齐）追加到活动扇区；同一块以最新记录为准；字节与已有记录相同时不写 | `fee_write_then_read_returns_the_bytes`、`fee_newest_record_wins`、`fee_same_bytes_are_not_written_again` |
+| SRS_Fee_00003 | 活动扇区放不下记录时回收：擦除下一扇区、写递增序列号、把索引里所有有效记录复制过去、其余扇区擦除，新扇区成为活动扇区 | `fee_full_sector_moves_the_live_blocks` |
+| SRS_Fee_00004 | `Fee_Read` 校验记录头里的数据 CRC，不符或块无有效记录时作业结果 `MEMIF_BLOCK_INCONSISTENT`；`Fee_InvalidateBlock` 清记录状态字节，`Fee_EraseImmediateBlock` 只清索引 | `fee_corrupted_data_is_reported`、`fee_invalidate_makes_the_block_inconsistent` |
+| SRS_NvM_00001 | `NvM_WriteBlock`/`NvM_ReadBlock` 入队并置 `NVM_REQ_PENDING`，`NvM_MainFunction` 先执行一个写再执行一个读；写入 RAM 块或给定缓冲，读出到 RAM 块或给定缓冲 | `nvm_write_then_read_through_the_ram_blocks`、`nvm_write_uses_the_ram_block_when_no_buffer_is_given` |
+| SRS_NvM_00002 | 描述符配置了冗余 Fee 块时写两份，读时主副本不一致就读冗余副本 | `nvm_redundant_block_covers_a_corrupted_copy` |
+| SRS_NvM_00003 | 启动后从未写过的块读到不一致数据时，有初值就复制初值并报 `NVM_REQ_OK`；没有初值报 `NVM_REQ_INTEGRITY_FAILED`；只读块拒绝写 | `nvm_initial_values_at_the_first_start`、`nvm_read_only_block_refuses_writes` |
+| SRS_NvM_00004 | `NvM_CancelJobs` 清空队列并置 `NVM_REQ_CANCELED`；`NvM_InvalidateNvBlock` 使主、冗余两个 Fee 块失效；未初始化时所有服务报告 `NVM_E_UNINIT`；作业结束时调用配置的回调 | `nvm_cancel_jobs_and_invalidate`、`nvm_services_before_init_report_uninit` |
 | SRS_CanTp_00001 | 栈按 ISO 15765-2 提供单帧和多帧的发送与接收，支持标准和扩展寻址 | `test_cantp.c` |
 | SRS_CanTp_00002 | 发送：`CanTp_Transmit` 按长度发出单帧或首帧，首帧之后按接收方的流控帧（块大小、STmin）发送连续帧，每帧都等待 CAN 接口的确认 | `multi_frame_transmission_respects_block_size_and_stmin` |
 | SRS_CanTp_00003 | 接收：首帧到达时向上层申请缓冲区，申请不到时回复 OVFL 并丢弃；缓冲区分块消费，每块结束发 CTS 流控帧 | `multi_frame_reception_sends_flow_control_per_block`、`upper_layer_overflow_answers_with_flow_control_overflow` |

@@ -46,11 +46,13 @@ add_library(chassis_core STATIC
     src/bus/PduR/PduR.c
     src/tp/CanTp/CanTp_Rx.c
     src/core/Dem/Dem.c
+    src/core/Fee/Fee.c
+    src/core/NvM/NvM.c
     src/core/Dcm/Dcm_Dsl.c
     src/core/Dcm/Dcm_Dsp.c)
 
 target_include_directories(chassis_core PUBLIC include)
-target_include_directories(chassis_core PRIVATE src src/tp/CanTp src/bus/CanIf src/bus/PduR src/core/Dem src/core/Dcm)
+target_include_directories(chassis_core PRIVATE src src/tp/CanTp src/bus/CanIf src/bus/PduR src/core/Dem src/core/Dcm src/core/Fee src/core/NvM)
 target_include_directories(chassis_core PRIVATE ${CHASSIS_CONFIG_DIR})
 
 if(CHASSIS_BUILD_TESTS)

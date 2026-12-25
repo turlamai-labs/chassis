@@ -30,6 +30,10 @@ extern const unsigned int Test_EntryCount_CanTp;
 extern const Test_Entry Test_Entries_Det[];
 extern const unsigned int Test_EntryCount_Det;
 
+/** Test list of test_mem.c. */
+extern const Test_Entry Test_Entries_Mem[];
+extern const unsigned int Test_EntryCount_Mem;
+
 extern const Test_Entry Test_Entries_Dem[];
 extern const unsigned int Test_EntryCount_Dem;
 
@@ -58,6 +62,7 @@ int main(void)
     run_list(Test_Entries_CanIf, Test_EntryCount_CanIf);
     run_list(Test_Entries_CanTp, Test_EntryCount_CanTp);
     run_list(Test_Entries_Dem, Test_EntryCount_Dem);
+    run_list(Test_Entries_Mem, Test_EntryCount_Mem);
 
     return (Test_Summary() == 0) ? 0 : 1;
 }
