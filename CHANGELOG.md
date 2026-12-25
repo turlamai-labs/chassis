@@ -10,6 +10,8 @@
 
 ### Added
 
+- 存储链：`Fls` 驱动接口（读、写、比较、擦除、取消，作业结果）与主机参考实现 `Fls_Host.c`；`Fee`（扇区头、记录头含数据 CRC16、追加写、同值不写、满扇区回收、断电后扫描重建索引、失效与立即擦除）；`NvM`（每块一写一读的队列、`NvM_MainFunction`、冗余 Fee 块、初值、只读块、取消、失效、作业回调、开发错误）。主机测试 `test_mem.c`。
+
 - 主机测试的 `Dem_Cfg.c`、`Dem_Cfg.h` 是 `casting`（0.8.0）由 `test/config/dem.rkt` 生成的输出，不再手写。
 - `Dem` 事件管理器：每个配置事件一个 ISO 14229-1 状态字节，事件报告（`Dem_SetEventStatus`）、操作周期（`Dem_OperationCycleStart`）、清除 DTC（`Dem_ClearDTC`，支持按组）、状态查询（可用位、按掩码计数、按掩码逐条读取）、`Dem_Init`/`Dem_DeInit`；开发错误按 `DEM_DEV_ERROR_DETECT` 报告。`Dcm` 的 0x19 与 0x14 由 `Dem` 提供数据，测试桩不再自备 DTC 表。
 
