@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `Dcm` `0x27` 非对称变体（ISO 14229-1:2020）：0x07 `requestProofOfOwnership` 回算法标识和随机挑战，0x08 `proofOfOwnershipZero` 携带 `SecCert` 证书和对 SHA-256(`CHASPOO` || 挑战 || 证书) 的 ECDSA 签名，证书经信任锚验证后用其公钥验签，通过即授予 `DcmAuthLevel`。挑战一次即废，失败按错误密钥计入 `DcmSecurityAttemptsMax`，支持抑制正响应；`DcmAuthLevel` 为 0 时回 0x12。
+
 ### Changed
 
 - 主机测试的整套配置（`Can`、`CanIf`、`CanTp`、`PduR`、`Dcm`、`Dem`、`Fls`、`Fee`、`NvM`、`Crypto`、`SecOC`、`IdsM`）改为 `casting` 由 `test/config/chassis-test.rkt` 生成的输出，不再手写；`dcm.rkt`、`dem.rkt` 并入这一个文件。配置点名的 RAM 块、任务回调和反应回调改由 `test/stubs/NvM_Test_Cbk.[ch]`、`test/stubs/IdsM_Test_Cbk.h` 声明，`test_mem.c`、`test_idsm.c` 改用生成的名字（`IDSM_BUS_OFF_RULE_STORM` 等）。`tools/joint-build.rkt` 改为重新生成、与入库文件逐一比对、再用生成结果构建和测试；CI 新增 `joint-build` 作业（需要 `casting` 的只读令牌 `CROSS_REPO_READ_TOKEN`）。
