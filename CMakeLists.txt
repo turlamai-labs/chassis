@@ -48,6 +48,7 @@ add_library(chassis_core STATIC
     src/bus/TcpIp/TcpIp.c
     src/bus/SoAd/SoAd.c
     src/tp/CanTp/CanTp_Rx.c
+    src/tp/Bridge/Bridge.c
     src/core/Dem/Dem.c
     src/core/Fee/Fee.c
     src/core/NvM/NvM.c
