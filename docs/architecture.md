@@ -51,6 +51,10 @@ docs/          规范、架构、需求、路线
 | LIN | Lin（主节点为主） | LinIf | LinTp（ISO 17987-7） | Dcm 经 LinTp | 调度表由配置生成 |
 | Ethernet | Eth（MAC、MDIO、交换机） | EthIf | TcpIp（接 lwIP）、SoAd | Dcm 经 DoIP（ISO 13400） | gPTP 时间同步 |
 
+## 事件存储（Dem）
+
+`Dem`（`src/core/Dem/Dem.c`）为配置表里的每个事件（`Dem_EventType`，一个 DTC）保存一个 ISO 14229-1 的状态字节。状态只由四件事驱动：事件报告（`Dem_SetEventStatus`，FAILED 置位失败位与 pending/confirmed，PASSED 清 testFailed）、操作周期开始（`Dem_OperationCycleStart`，忘掉上周期失败、标记本周期未测试）、清除 DTC（`Dem_ClearDTC`，0xFFFFFF 全清，否则按组匹配）、初始化（`Dem_Init` 置 0x50）。读取接口是 `Dem_GetDTCStatusAvailability`、`Dem_GetNumberOfDTCByStatusMask` 与 `Dem_GetDTCByStatusMask`，`Dcm` 的 0x19 与 0x14 直接建立在它们之上。`Dem` 不决定事件是否失败，判定在应用或 `FiM` 里；它只记录结果。持久化（NvM 里的冻结帧）在 `NvM` 之后接入。
+
 ## 诊断（Dcm）
 
 `Dcm` 按 ISO 14229 实现 ECU 侧的 UDS 服务，分三层，各占一个源文件，上层只向下层调用：
@@ -63,7 +67,7 @@ docs/          规范、架构、需求、路线
 
 缓冲区模型：每个协议行一个接收缓冲区（`DcmDslProtocolRxBufferSize`），整个 ECU 一个发送缓冲区（`DcmDslProtocolTxBufferSize`）；同一时间只处理一个请求，接收缓冲区正在使用时新的物理请求回 `DCM_E_BUSY` 并由 `CanTp` 回 OVFL，功能寻址请求不占缓冲区（只允许单帧且不发应答的服务除外）。配置表（`Dcm_ConfigType`，由 `casting` 的 `Dcm` 模式生成）：`session`（标识、P2、P2*）、`security`（等级、种子长度、取种子回调、比密钥回调）、`did`（编号、会话掩码、安全掩码、读回调；另有写会话掩码、写安全掩码与写回调，没有写回调的数据只读）、`service`（SID、会话掩码、安全掩码、最小长度、抑制位、处理函数）、`protocol-row`（接收 PDU、发送 PDU、是否功能寻址、接收缓冲区与长度）；另有安全访问错误次数上限 `DcmSecurityAttemptsMax` 与 S3 时间 `DcmS3ServerMs`。0x11 的复位在应答的发送确认之后才调用回调；0x27 错密钥计数达到上限后回 0x36；功能寻址请求只对 0x10 与 0x3E 应答，其余静默丢弃。
 
-已实现的服务：0x10（会话控制）、0x11（ECU 复位）、0x22（按 ID 读数据）、0x27（安全访问）、0x3E（testerPresent）、0x14（清除 DTC）、0x28（通信控制）、0x2E（按 ID 写数据）、0x31（例程控制）、0x19（读 DTC：按状态掩码计数与列表两个子功能）、0x2F（IO 控制）；待做：0x19 的其余子功能、0x29（身份认证，见信息安全主线）。0x2E 与 0x2F 用数据标识的写权利（会话、安全等级）和写回调；0x28、0x31、0x2F 的动作由 `Dcm_Cbk.h` 的回调交给应用，回调直接返回否定的应答码；0x19 由 `Dem` 侧的三个回调提供状态可用位、计数和逐条读取，`Dem` 实现后由它提供这三个回调。FBL 用同一个 `Dcm`，按配置只启用刷写相关的服务。
+已实现的服务：0x10（会话控制）、0x11（ECU 复位）、0x22（按 ID 读数据）、0x27（安全访问）、0x3E（testerPresent）、0x14（清除 DTC）、0x28（通信控制）、0x2E（按 ID 写数据）、0x31（例程控制）、0x19（读 DTC：按状态掩码计数与列表两个子功能）、0x2F（IO 控制）；待做：0x19 的其余子功能、0x29（身份认证，见信息安全主线）。0x2E 与 0x2F 用数据标识的写权利（会话、安全等级）和写回调；0x28、0x31、0x2F 的动作由 `Dcm_Cbk.h` 的回调交给应用，回调直接返回否定的应答码；0x19 的三个回调（状态可用位、计数、逐条读取）与 0x14 的清除回调在测试桩里直接转给 `Dem`。FBL 用同一个 `Dcm`，按配置只启用刷写相关的服务。
 
 ## 程序更新（FBL）
 

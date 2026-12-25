@@ -8,11 +8,13 @@ add_executable(chassis_test
     ${CHASSIS_CONFIG_DIR}/CanIf_Cfg.c
     ${CHASSIS_CONFIG_DIR}/CanTp_Cfg.c
     ${CHASSIS_CONFIG_DIR}/PduR_Cfg.c
+    ../test/config/Dem_Cfg.c
     test_crc.c
     test_det.c
     test_cantp.c
     test_canif.c
-    test_pdur.c)
+    test_pdur.c
+    test_dem.c)
 
 target_include_directories(chassis_test PRIVATE ${CHASSIS_CONFIG_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/stubs
     ${CMAKE_CURRENT_SOURCE_DIR}/../ports/host)
@@ -35,6 +37,7 @@ add_executable(chassis_dcm_test
 # (the header comment of dcm.rkt says how to regenerate them).
     ${CHASSIS_CONFIG_DIR}/PduR_Cfg.c
     ../test/config/Dcm_Cfg.c
+    ../test/config/Dem_Cfg.c
     test_dcm.c)
 
 target_include_directories(chassis_dcm_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/config ${CHASSIS_CONFIG_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/stubs

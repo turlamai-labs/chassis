@@ -14,6 +14,8 @@
 #include "Std_Types.h"
 #include "Dcm_Cbk.h"
 #include "Dcm_Cbk_Stub.h"
+#include "Dem.h"
+#include "Dem_Cfg.h"
 
 #define DCM_CBK_STUB_MAX_SESSIONS      (8U)
 
@@ -188,7 +190,7 @@ void Dcm_Cbk_EcuReset(uint8 ResetType)
 Std_ReturnType Dcm_Cbk_ClearDiagnosticInformation(uint32 GroupOfDtc)
 {
     LastClearGroup = GroupOfDtc;
-    return (RefuseClear != 0) ? E_NOT_OK : E_OK;
+    return (RefuseClear != 0) ? E_NOT_OK : Dem_ClearDTC(GroupOfDtc);
 }
 
 void Dcm_Cbk_Stub_RefuseWrite(int refuse)
@@ -293,48 +295,16 @@ uint8 Dcm_Cbk_InputOutputControl(uint16 Did, uint8 ControlParameter,
 
 Std_ReturnType Dcm_Cbk_GetDtcStatusAvailability(uint8 * MaskOfSupportedStatusBits)
 {
-    *MaskOfSupportedStatusBits = 0x0FU;
-    return E_OK;
+    return Dem_GetDTCStatusAvailability(MaskOfSupportedStatusBits);
 }
-
-static const uint32 Codes[2] = {DCM_CBK_STUB_DTC_CONFIRMED, DCM_CBK_STUB_DTC_PENDING};
-static const uint8 Statuses[2] = {0x09U, 0x08U};
 
 Std_ReturnType Dcm_Cbk_CountDtcsByStatusMask(uint8 StatusMask, uint16 * Count)
 {
-    uint16 count = 0U;
-    unsigned int index;
-
-    for (index = 0U; index < 2U; index++)
-    {
-        if ((Statuses[index] & StatusMask) != 0U)
-        {
-            count++;
-        }
-    }
-    *Count = count;
-    return E_OK;
+    return Dem_GetNumberOfDTCByStatusMask(StatusMask, Count);
 }
 
 Std_ReturnType Dcm_Cbk_GetDtcByStatusMask(uint8 StatusMask, uint16 Index, uint32 * Dtc,
                                            uint8 * Status)
 {
-    Std_ReturnType result = E_NOT_OK;
-    uint16 matched = 0U;
-    unsigned int index;
-
-    for (index = 0U; (index < 2U) && (result == E_NOT_OK); index++)
-    {
-        if ((Statuses[index] & StatusMask) != 0U)
-        {
-            if (matched == Index)
-            {
-                *Dtc = Codes[index];
-                *Status = Statuses[index];
-                result = E_OK;
-            }
-            matched++;
-        }
-    }
-    return result;
+    return Dem_GetDTCByStatusMask(StatusMask, Index, Dtc, Status);
 }

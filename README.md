@@ -2,7 +2,7 @@
 
 Private, proprietary automotive base software stack in C: CAN, LIN and Ethernet communication, diagnostics (UDS, DoIP), NvM, and a flash bootloader. Organized in the AUTOSAR layers and naming so that it can replace a commercial AUTOSAR stack module by module, without depending on an AUTOSAR tool chain.
 
-**Status: stage 1 (Crc, Det, Can, CanIf, PduR, CanTp, Dcm server with host tests; the rest to come).** Nothing in here is production ready yet. See `docs/roadmap.md`.
+**Status: stage 1 (Crc, Det, Can, CanIf, PduR, CanTp, Dcm server, Dem with host tests; the rest to come).** Nothing in here is production ready yet. See `docs/roadmap.md`.
 
 This is proprietary software. All rights are reserved by Ren Ji (ren.ji). No licence is granted by access to this repository; see `LICENSE.txt`.
 
@@ -11,7 +11,7 @@ This is proprietary software. All rights are reserved by Ren Ji (ren.ji). No lic
 | Path | Content |
 | --- | --- |
 | `include/` | Public header of every module |
-| `src/core/` | Bus-independent services (Crc, Det, Dcm; later NvM, Fee, Dem) |
+| `src/core/` | Bus-independent services (Crc, Det, Dcm, Dem; later NvM, Fee) |
 | `src/tp/` | Transport protocols (CanTp now, LinTp and J1939Tp to come) |
 | `src/bus/` | Bus interfaces: CanIf, PduR now; LinIf, EthIf, Com to come |
 | `src/net/`, `src/os/`, `src/boot/` | Ethernet, OS abstraction, bootloader (to come) |

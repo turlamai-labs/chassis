@@ -30,6 +30,9 @@ extern const unsigned int Test_EntryCount_CanTp;
 extern const Test_Entry Test_Entries_Det[];
 extern const unsigned int Test_EntryCount_Det;
 
+extern const Test_Entry Test_Entries_Dem[];
+extern const unsigned int Test_EntryCount_Dem;
+
 /**
  * @brief Run every case of one test list.
  * @param[in] entries The test cases.
@@ -54,6 +57,7 @@ int main(void)
     run_list(Test_Entries_PduR, Test_EntryCount_PduR);
     run_list(Test_Entries_CanIf, Test_EntryCount_CanIf);
     run_list(Test_Entries_CanTp, Test_EntryCount_CanTp);
+    run_list(Test_Entries_Dem, Test_EntryCount_Dem);
 
     return (Test_Summary() == 0) ? 0 : 1;
 }
