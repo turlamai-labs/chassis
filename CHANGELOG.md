@@ -6,6 +6,8 @@
 
 ### Added
 
+- `Bridge`：MCU 与同一 ECU 内 SoC 之间的片间链路。统一信封（起点 `B5 5A C3 3C`、版本、标志、通道、长度、序号、同步时间戳、CRC32 IEEE 802.3），整条 SOME/IP 报文或原始数据块作为负载；静态路由表；接收环按字节重新同步，坏帧只丢一个字节；序号只计数不丢帧；可选 E2E 钩子；七类计数。`ports/host/Bridge_Udp.c` 为开发主机上的 UDP 参考传输。与 powertrain 的 `Bridge`（#54）共用信封和 `Bridge_Types.h`，两仓以同一条黄金帧验证。Closes #23
+
 - `Dcm` `0x27` 非对称变体（ISO 14229-1:2020）：0x07 `requestProofOfOwnership` 回算法标识和随机挑战，0x08 `proofOfOwnershipZero` 携带 `SecCert` 证书和对 SHA-256(`CHASPOO` || 挑战 || 证书) 的 ECDSA 签名，证书经信任锚验证后用其公钥验签，通过即授予 `DcmAuthLevel`。挑战一次即废，失败按错误密钥计入 `DcmSecurityAttemptsMax`，支持抑制正响应；`DcmAuthLevel` 为 0 时回 0x12。
 
 ### Changed
