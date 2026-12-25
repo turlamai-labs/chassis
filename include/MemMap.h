@@ -159,3 +159,11 @@
 #ifdef NVM_STOP_SEC_CODE
 #undef NVM_STOP_SEC_CODE
 #endif
+
+#ifdef CRYPTO_START_SEC_CODE
+#undef CRYPTO_START_SEC_CODE
+#endif
+
+#ifdef CRYPTO_STOP_SEC_CODE
+#undef CRYPTO_STOP_SEC_CODE
+#endif

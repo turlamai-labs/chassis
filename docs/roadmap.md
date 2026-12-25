@@ -46,7 +46,7 @@
 
 两仓共做一条从芯片信任根到应用、从刷新到通信的信任链。接口约定先写进两仓的 `docs/architecture.md`，再写代码；每个功能在两仓各有一个 issue 并互相引用。
 
-1. `Crypto`（#3）：算法接口（AES-CMAC、AES-GCM、SHA-256/384、ECDSA/RSA 验签、随机数、密钥槽），引擎绑定芯片安全模块（SHE、HSE、SE），与 powertrain 的 `Crypto` 是同一份约定。最先做，其余各项都依赖它。
+1. `Crypto`（#3）：算法接口（AES-CMAC、AES-GCM、SHA-256/384、ECDSA/RSA 验签、随机数、密钥槽），引擎绑定芯片安全模块（SHE、HSE、SE），与 powertrain 的 `Crypto` 是同一份约定。最先做，其余各项都依赖它。第一批已合入：密钥槽、AES-128-CBC/CMAC/GCM、SHA-256、HMAC-SHA-256、随机数、密钥派生与主机参考引擎；待补：SHA-384、ECDSA/RSA 验签和芯片安全模块的引擎。
 2. FBL 安全启动（#4）：带清单和签名的应用镜像，跳转前校验哈希与签名，校验失败留在 FBL；与 powertrain 的 `SecBoot`（#16）共同构成 Boot ROM → FBL → 应用、Boot ROM → ABL → 应用的验证链。
 3. 安全刷写（#5）：`Dcm` 增加 0x29 身份认证和 0x27 非对称变体，0x34/0x36/0x37 的下载数据按块带 CMAC 或签名，0x31 例程做签名校验和依赖检查，版本计数防回滚；powertrain 的 `Ucm`（#20）经本仓的 `Dcm` 客户端刷写 MCU 时走同一流程。
 4. `SecOC`（#6）：CAN、LIN 的新鲜值管理、发送侧 CMAC 生成、接收侧校验，`PduR`/`Com` 的受保护 PDU 格式，`casting` 的配置表；与 powertrain 的 `SecOC`（#34）对应，网关转发后重新认证。
