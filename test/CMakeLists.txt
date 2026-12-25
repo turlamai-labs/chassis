@@ -19,3 +19,26 @@ target_include_directories(chassis_test PRIVATE ${CHASSIS_CONFIG_DIR} ${CMAKE_CU
 target_link_libraries(chassis_test PRIVATE chassis_core)
 
 add_test(NAME chassis_unit_tests COMMAND chassis_test)
+
+# The diagnostic manager replaces the diagnostic stub of the first test program;
+# both define the same router callbacks and can not share one program.
+add_executable(chassis_dcm_test
+    harness.c
+    main_dcm.c
+    stubs/CanSm_Stub.c
+    stubs/Dcm_Cbk_Stub.c
+    ../ports/host/Can_Host.c
+    ${CHASSIS_CONFIG_DIR}/Can_Cfg.c
+    ${CHASSIS_CONFIG_DIR}/CanIf_Cfg.c
+    ${CHASSIS_CONFIG_DIR}/CanTp_Cfg.c
+# The diagnostic configuration of the tests lives in the test tree: the generated
+# one carries the connection to the transport layer only.
+    ${CHASSIS_CONFIG_DIR}/PduR_Cfg.c
+    ../test/config/Dcm_Cfg.c
+    test_dcm.c)
+
+target_include_directories(chassis_dcm_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/config ${CHASSIS_CONFIG_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/stubs
+    ${CMAKE_CURRENT_SOURCE_DIR}/../ports/host)
+target_link_libraries(chassis_dcm_test PRIVATE chassis_core)
+
+add_test(NAME chassis_dcm_tests COMMAND chassis_dcm_test)
