@@ -286,3 +286,23 @@
 #ifdef SEC_CERT_STOP_SEC_CODE
 #undef SEC_CERT_STOP_SEC_CODE
 #endif
+
+/* ECU-internal link to the SoC (Bridge) */
+
+/* Executable code */
+#ifdef BRIDGE_START_SEC_CODE
+#undef BRIDGE_START_SEC_CODE
+#endif
+
+#ifdef BRIDGE_STOP_SEC_CODE
+#undef BRIDGE_STOP_SEC_CODE
+#endif
+
+/* Routing table of the sample configuration */
+#ifdef BRIDGE_START_SEC_CONST_UNSPECIFIED
+#undef BRIDGE_START_SEC_CONST_UNSPECIFIED
+#endif
+
+#ifdef BRIDGE_STOP_SEC_CONST_UNSPECIFIED
+#undef BRIDGE_STOP_SEC_CONST_UNSPECIFIED
+#endif

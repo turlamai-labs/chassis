@@ -102,4 +102,13 @@
 | SRS_CanTp_00005 | 定时：发送侧监视 N_As（帧确认）和 N_Bs（等待流控），接收侧监视 N_Cr（等待连续帧）；任一超时都向上层报告 E_NOT_OK | `nbs_timeout_aborts_transmission`、`ncr_timeout_aborts_reception` |
 | SRS_CanTp_00006 | 序列号错误的连续帧使接收失败并回复 OVFL；接收方连续发 WAIT 超过配置次数时发送失败 | `wrong_sequence_number_aborts_reception_with_overflow`、`flow_control_wait_twice_then_overflow_aborts_transmission` |
 | SRS_CanTp_00007 | 接收过程中可通过 `CanTp_ChangeParameter` 修改下一个流控帧的块大小和 STmin；可用 `CanTp_CancelTransmitRequest`、`CanTp_CancelReceiveRequest` 取消进行中的传输 | `change_parameter_applies_to_next_flow_control_frame`、`cancel_transmit_stops_without_confirmation` |
-| SRS_CanTp_00008 | 模块按 `CANTP_DEV_ERROR_DETECT` 报告开发错误：未初始化、标识符无效、空指针 | `invalid_identifier_reports_development_error`、`service_before_init_reports_uninit` |
+| SRS_Bridge_00001 | 片间链路：MCU 与 SoC 之间按统一的信封传输整条 SOME/IP 报文和原始数据块，信封为 20 字节头 + 负载 + CRC32；头部的起点固定为 `B5 5A C3 3C`，版本 1，标志位（E2E 尾部、原始数据），通道（服务号或原始数据通道号），负载长度，序号和时间戳；CRC32 为 IEEE 802.3 变体，覆盖版本到负载末尾，大端存放。两端的信封与 `Bridge_Types.h`、`Bridge.h` 一致 | `transmit_builds_the_documented_frame` |
+| SRS_Bridge_00002 | 模块以 `Bridge_Init` 绑定配置：写回调、轮询读回调（可空）、时间回调（可空）、上层接收回调和静态路由表；配置不合法（写回调或接收回调为空、路由数与路由表不符）报告 `BRIDGE_E_CONFIG` 并保持未初始化 | `development_errors_are_reported` |
+| SRS_Bridge_00003 | 生命周期：`Bridge_Init` 置零计数器、序号从 0 起、接收器进入寻找起点状态，重复初始化报告 `BRIDGE_E_REINIT`；`Bridge_DeInit` 解除配置 | `development_errors_are_reported` |
+| SRS_Bridge_00004 | 发送：`Bridge_Transmit` 只接受路由表中的通道，长度 1..`BRIDGE_PAYLOAD_MAX`，否则分别报告 `BRIDGE_E_PARAM_SERVICE`、`BRIDGE_E_PARAM_LENGTH`；帧的序号逐帧加一并在 0xFFFF 回绕，时间戳取时间回调（无则 0）；传输写回调拒绝时返回 `E_NOT_OK` 且不计入已发帧数 | `transmit_builds_the_documented_frame`、`sequence_grows_with_every_frame` |
+| SRS_Bridge_00005 | 路由：路由表的每一项是通道号和方向（对端提供 / 本端提供）；发送时通道必须在表中，接收时不在表中的帧计入 `FramesRejected` 且不交给上层 | `unrouted_channel_is_refused_on_both_sides` |
+| SRS_Bridge_00006 | 接收：`Bridge_Receive` 把传输送来的字节放入接收环（可一次一帧、也可逐字节），从环头解析；帧前的非起点字节跳过；`Bridge_MainFunction` 轮询读回调直到无数据 | `receive_delivers_one_frame_whole_and_byte_by_byte`、`noise_before_a_frame_is_skipped`、`polled_transport_feeds_the_receiver` |
+| SRS_Bridge_00007 | 校验：版本、标志位、负载长度不合法或 CRC32 不符的帧计入 `FramesCorrupted`，解析器从该帧起点之后一个字节继续寻找，紧随其后的合法帧仍被接收 | `malformed_header_is_counted`、`corrupted_crc_costs_one_byte_and_the_next_frame_is_found` |
+| SRS_Bridge_00008 | 序号：接收方记录期望的下一个序号，序号不连续的帧计入 `FramesOutOfSequence` 但照常交付；序号在 0xFFFF 回绕 | `out_of_sequence_frames_are_counted_not_dropped` |
+| SRS_Bridge_00009 | E2E：`Bridge_SetProtection` 安装一对保护/校验钩子（成对，否则报告 `BRIDGE_E_PARAM_POINTER`）；发送时钩子把尾部追加到负载之后并置 E2E 标志，接收时校验失败的帧计入 `FramesUnprotected` 且不交付 | `protection_appends_and_checks_a_trailer` |
+| SRS_Bridge_00010 | 统计与异常：`Bridge_GetStatistics` 返回已发、已收、损坏、乱序、溢出字节、被拒通道、保护失败七类计数；接收环放不下的字节计入 `BytesOverflown` 并丢弃环内不完整的内容 | `full_receive_buffer_drops_what_it_holds` |"))
