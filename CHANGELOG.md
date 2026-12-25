@@ -6,6 +6,8 @@
 
 ### Added
 
+- `EthTSyn`（AUTOSAR SWS EthTSyn 的子集，报文按 IEEE 802.1AS，`src/net/EthTSyn`）：车载以太网时间同步——Sync/Follow_Up（一步与两步法、修正字段、序号与源一致性）经链路延迟校正后用 `StbM_BusSetGlobalTime` 同步全局时间基；Pdelay_Req/Resp/Resp_Follow_Up 测链路延迟（((t2 − t1) + (t3 − t4)) / 2），超时沿用上次延迟；发送与接收时间戳端口由项目实现，`ports/host/EthTSyn_Host.c` 是主机参考实现；PTP 报文经 `EthIf` 按 EtherType 0x88F7 分发，测试配置的 `EthIf_Cfg` 加入该分发项。主机测试 `test/test_ethtsyn.c`（10 个用例，真实 `EthIf`、主机以太网驱动与 `StbM`），配置样例 `test/config/EthTSyn_Cfg.*` 手写（casting 的 EthTSyn 表另立）。Closes #44。
+
 - `WdgM`（AUTOSAR SWS WdgM 的子集，`src/core/WdgM`）：看门狗管理——被监控实体按参考周期统计存活指示并与期望及余量比较，全局状态 OK/FAILED/EXPIRED，失败的周期缩短截止时间、正确的周期恢复，截止时间为零时通知并停止触发；RESET/SUSPEND/OFF 模式（SUSPEND 只触发不监控，OFF 不触发），关闭存活监控的 SE 用 `WdgM_UpdateDeadline` 显式确认；看门狗经端口 `WdgM_WdgTrigger`/`WdgM_WdgSetMode` 由项目实现，`ports/host/WdgM_Host.c` 是主机参考实现。主机测试 `test/test_wdgm.c`（12 个用例），配置样例 `test/config/WdgM_Cfg.*` 手写（casting 的 WdgM 表另立）。
 
 - `FiM`（AUTOSAR SWS FiM 的子集，`src/core/FiM`）：功能抑制——功能到 Dem 事件的链接与状态位抑制掩码，`FiM_MainFunction` 用 `Dem_GetEventStatus` 评估并通知状态变化，读不到状态时安全侧抑制；初始化要求 Dem 已初始化并验证事件存在。主机测试 `test/test_fim.c`（8 个用例），用真实的 `Dem`，配置样例 `test/config/FiM_Cfg.*` 手写（casting 的 FiM 表另立）。Closes #42。

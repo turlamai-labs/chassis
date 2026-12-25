@@ -168,5 +168,13 @@
 | SRS_FiM_00005 | 状态读取：`FiM_GetFunctionInhibitionStatus` 返回主函数最近一次评估的状态；初始化后各功能为 RELEASED 直到第一次主函数 | `init_releases_every_function`、`the_read_service_checks_its_parameters` |
 | SRS_FiM_00006 | 初始化与去初始化：`FiM_Init` 要求 Dem 已初始化并验证每条链接的事件存在，检查标识等于下标、事件数不为零、事件表非空、掩码不为零、功能数非零且不超过上限，不合法报告 `FIM_E_INIT_FAILED` 并保持未初始化；`FiM_DeInit` 后各服务报告 `FIM_E_UNINIT` | `init_rejects_inconsistent_configurations`、`deinit_reports_uninit_and_a_new_init_starts_released` |
 | SRS_FiM_00007 | 开发错误：未初始化报告 `FIM_E_UNINIT`，空指针报告 `FIM_E_PARAM_POINTER`，功能号越界报告 `FIM_E_PARAM_FID`，均返回 E_NOT_OK | `services_before_init_report_uninit`、`the_read_service_checks_its_parameters` |
+| SRS_EthTSyn_00001 | 时间域：每个时间域配置以太网控制器（等于下标）、PTP 域号、本节点时钟标识与端口号、`StbM` 全局时间基、同步超时（节拍）、Pdelay 间隔与超时（节拍，间隔 0 不测量）；PTP 报文经 `EthIf` 按 EtherType 0x88F7 分发到 `EthTSyn_RxIndication`，Pdelay_Req 由 `EthIf_Transmit` 发出 | `init_rejects_inconsistent_configurations`、`foreign_domains_and_other_masters_are_ignored` |
+| SRS_EthTSyn_00002 | 同步：一步 Sync 取报文原点时间；两步 Sync 记下修正字段、序号与源端口标识，由序号与源一致的 Follow_Up 提供精确原点时间，不一致的 Follow_Up 丢弃且作废所记 Sync；同步时间 = 原点 + Sync 修正 + Follow_Up 修正 + 链路延迟，经 `StbM_BusSetGlobalTime` 交给时间基（序号作用户数据），状态 WAIT_FOR_SYNC → SYNC | `a_two_step_sync_synchronizes_the_time_base`、`foreign_domains_and_other_masters_are_ignored` |
+| SRS_EthTSyn_00003 | 链路延迟：主函数按间隔发 Pdelay_Req，发送时间 t1 取自发送时间戳端口（取不到报告 `ETHTSYN_E_TIMESTAMP` 并不等应答）；Pdelay_Resp 带对端接收时间 t2 与请求方端口标识，本端接收时间 t4 取自接收时间戳端口；Pdelay_Resp_Follow_Up 带对端发送时间 t3；延迟 = ((t2 − t1) + (t3 − t4)) / 2；端口标识不是本节点的不计 | `the_link_delay_is_measured_and_added_to_the_sync`、`a_response_for_another_node_is_ignored` |
+| SRS_EthTSyn_00004 | 超时：等待应答超过配置节拍数则放弃本次测量并沿用上一次的延迟，迟到的应答被忽略 | `a_pdelay_timeout_keeps_the_last_delay_and_ignores_late_answers` |
+| SRS_EthTSyn_00005 | 过滤：PTP 域号不是本域、次版本不是 0 的报文忽略 | `foreign_domains_and_other_masters_are_ignored` |
+| SRS_EthTSyn_00006 | 初始化：要求 EthIf 与 StbM 已初始化；检查控制器号等于下标、时间基存在、测量间隔非零时超时非零、时间域数非零且不超过上限，不合法报告 `ETHTSYN_E_INIT_FAILED` 并保持未初始化；`EthTSyn_DeInit` 后报告 `ETHTSYN_E_UNINIT`；`EthTSyn_GetState` 读时间域状态 | `init_rejects_inconsistent_configurations`、`deinit_reports_uninit` |
+| SRS_EthTSyn_00007 | 开发错误：未初始化 `ETHTSYN_E_UNINIT`，无时间域的控制器 `ETHTSYN_E_PARAM_CTRL`，空指针 `ETHTSYN_E_PARAM_POINTER`，帧短于报文或 EtherType 不符 `ETHTSYN_E_INVALID_PDU`，发送失败 `ETHTSYN_E_TX_FAILED`，时间戳端口无结果 `ETHTSYN_E_TIMESTAMP` | `services_before_init_report_uninit`、`invalid_frames_and_parameters_are_reported`、`a_missing_timestamp_is_reported` |
+
 
 | SRS_StbM_00009 | 开发错误：未初始化报告 `STBM_E_UNINIT`，时间基号越界或类型不符报告 `STBM_E_PARAM`，空指针报告 `STBM_E_PARAM_POINTER`，均返回 E_NOT_OK | `services_report_their_development_errors`、`services_before_init_report_uninit` |

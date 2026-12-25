@@ -383,3 +383,11 @@
 #ifdef FIM_STOP_SEC_CODE
 #undef FIM_STOP_SEC_CODE
 #endif
+
+#ifdef ETHTSYN_START_SEC_CODE
+#undef ETHTSYN_START_SEC_CODE
+#endif
+
+#ifdef ETHTSYN_STOP_SEC_CODE
+#undef ETHTSYN_STOP_SEC_CODE
+#endif

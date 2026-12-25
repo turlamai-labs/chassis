@@ -45,6 +45,9 @@ add_executable(chassis_test
     ../ports/host/WdgM_Host.c
     test_fim.c
     config/FiM_Cfg.c
+    test_ethtsyn.c
+    config/EthTSyn_Cfg.c
+    ../ports/host/EthTSyn_Host.c
     test_ethif.c
     test_tcpip.c
     test_mem.c

@@ -248,6 +248,22 @@ FBL 是独立的应用，复用本仓的 Can、CanIf、PduR、CanTp、Fls、Crc�
 
 主机测试 `test/test_fim.c`（8 个用例）用真实的 `Dem` 与 `test/config/Dem_Cfg.h` 的三个事件：牵引力控制看开路传感器的 testFailed/pending，舒适功能看欠压的 testFailedThisOperationCycle，高边输出看短路的 confirmed；覆盖一次通知、状态位匹配、事件读不到、参数与配置检查、DeInit。
 
+## 车载以太网时间同步（EthTSyn）
+
+`EthTSyn`（`src/net/EthTSyn/EthTSyn.c`，按 AUTOSAR SWS EthTSyn 的子集、报文格式按 IEEE 802.1AS）把车载以太网上的主时钟送到 `StbM`：每个**时间域**绑定一个以太网控制器、一个 PTP 域号、本节点的时钟标识与端口号和一个 `StbM` 的全局时间基。PTP 报文（EtherType 0x88F7）经 `EthIf` 按 EtherType 分发到 `EthTSyn_RxIndication`；Pdelay 请求由 `EthIf_ProvideTxBuffer`/`EthIf_Transmit` 发出，目的地址为 PTP 对端组播 01-80-C2-00-00-02。
+
+报文头 34 字节：类型、次版本（必须为 0）、长度、域号、标志、修正字段（8 字节纳秒）、源端口标识（时钟标识 8 + 端口号 2）、序号。域号不是本域的报文直接忽略。
+
+**时间同步**：收到 Sync（类型 0x00）时，一步法直接取报文里的原点时间；两步法（标志位 0x02）只记下修正字段、序号和源端口标识，等 Follow_Up（0x08）带来精确原点时间——序号或源与所记 Sync 不一致的 Follow_Up 被丢弃，所记的 Sync 也一并作废（下一对重新同步）。同步时间 = 原点时间 + Sync 修正 + Follow_Up 修正 + 链路延迟，交给 `StbM_BusSetGlobalTime(时间基, 时间, 序号, 同步超时)`；状态由 WAIT_FOR_SYNC 变为 SYNC。
+
+**链路延迟（Pdelay）**：主函数每 `EthTSynPdelayIntervalInTicks` 节拍发一个 Pdelay_Req（0x02），发送后从发送时间戳端口取出发送时间 t1（取不到报告 `ETHTSYN_E_TIMESTAMP`，不等应答）；对端回答 Pdelay_Resp（0x03，带请求方端口标识与对端接收时间 t2）和 Pdelay_Resp_Follow_Up（0x0A，带对端发送时间 t3）。收到 Resp 时从接收时间戳端口取本端接收时间 t4，端口标识不是本节点的不计。链路延迟 = ((t2 − t1) + (t3 − t4)) / 2。等待超过 `EthTSynPdelayTimeoutInTicks` 节拍则放弃本次测量、沿用上一次的延迟，迟到的应答被忽略。间隔为 0 的时间域不测量延迟，同步时不加延迟。
+
+两个时间戳端口 `EthTSyn_TimestampGetRx`/`EthTSyn_TimestampGetTx` 由项目从以太网驱动的时间戳实现，`ports/host/EthTSyn_Host.c` 是主机参考实现。
+
+`EthTSyn_Init` 要求 `EthIf` 与 `StbM` 已初始化，检查：控制器号等于下标、`StbM_GetTimeBaseStatus` 认得时间基、测量间隔非零时超时非零、时间域数非零且不超过上限；不合法报告 `ETHTSYN_E_INIT_FAILED` 并保持未初始化。开发错误：`ETHTSYN_E_UNINIT`、`ETHTSYN_E_PARAM_CTRL`、`ETHTSYN_E_PARAM_POINTER`、`ETHTSYN_E_INVALID_PDU`（帧短于报文头或报文体）、`ETHTSYN_E_TX_FAILED`、`ETHTSYN_E_TIMESTAMP`。`test/config/EthTSyn_Cfg.*` 是手写样板，casting 的 EthTSyn 表另立。本模块只做从时钟（接收 Sync）与请求方侧的 Pdelay，不做主时钟、BMCA、相邻速率比与 TLV。
+
+主机测试 `test/test_ethtsyn.c`（10 个用例）在真实的 `EthIf`、主机以太网驱动和真实 `StbM` 上运行，测试模拟主时钟的 Sync/Follow_Up 与对端的 Pdelay 应答，覆盖一步/两步同步与修正字段、外域与外主、延迟测量与超时、缺失时间戳、非法帧与配置检查。
+
 ## 配置工具
 
 `casting` 读取一份文本形式的 ECU 配置，校验后生成每个模块的 `<Module>_Cfg.h` 和 `<Module>_Cfg.c`。配置的参数名、类型和取值范围由本仓各模块头文件中的说明约定，`casting` 的模式定义与之对应。两个仓库版本对应关系记录在各自的 CHANGELOG 里。
