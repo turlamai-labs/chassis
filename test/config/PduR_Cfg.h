@@ -12,7 +12,7 @@
 #define PDUR_DEV_ERROR_DETECT STD_ON
 
 /* Sizes of the configuration tables. */
-#define PDUR_ROUTE_COUNT (7U)
+#define PDUR_ROUTE_COUNT (10U)
 
 /* Identifiers of the configured instances towards the upper layer. */
 #define PDUR_ROUTE_REQUEST_PHYSICAL (0U)
@@ -22,6 +22,9 @@
 #define PDUR_ROUTE_REQUEST_RECEIVED_FUNCTIONAL (4U)
 #define PDUR_ROUTE_ANSWER_SENT (5U)
 #define PDUR_ROUTE_ANSWER_REQUEST (6U)
+#define PDUR_ROUTE_DOIP_REQUEST_RECEIVED (7U)
+#define PDUR_ROUTE_DOIP_ANSWER_REQUEST (8U)
+#define PDUR_ROUTE_DOIP_ANSWER_SENT (9U)
 
 extern const PduR_ConfigType PduR_Configuration;
 

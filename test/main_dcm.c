@@ -1,7 +1,7 @@
 /**
  * @file main_dcm.c
  * @module Test
- * @brief Runner of the diagnostic manager tests.
+ * @brief Runner of the diagnostic manager and DoIP server tests.
  * @description
  *   The diagnostic manager defines the router callbacks the diagnostic
  *   stub of the first test program also defines, so it gets its own
@@ -17,6 +17,9 @@
 /** Test list of test_dcm.c. */
 extern const Test_Entry Test_Entries_Dcm[];
 extern const unsigned int Test_EntryCount_Dcm;
+/** Test list of test_doip.c: the DoIP server needs the real diagnostic manager. */
+extern const Test_Entry Test_Entries_DoIP[];
+extern const unsigned int Test_EntryCount_DoIP;
 
 static void run_list(const Test_Entry * entries, unsigned int count)
 {
@@ -32,6 +35,7 @@ static void run_list(const Test_Entry * entries, unsigned int count)
 int main(void)
 {
     run_list(Test_Entries_Dcm, Test_EntryCount_Dcm);
+    run_list(Test_Entries_DoIP, Test_EntryCount_DoIP);
 
     return (Test_Summary() == 0) ? 0 : 1;
 }

@@ -30,6 +30,7 @@
 #include "CanIf.h"
 #include "CanTp.h"
 #include "SecOC.h"
+#include "DoIP.h"
 #include "PduR.h"
 #include "PduR_Cfg.h"
 
@@ -151,6 +152,9 @@ Std_ReturnType PduR_DcmTransmit(PduIdType DcmTxPduId, const PduInfoType * PduInf
                     break;
                 case PDUR_DEST_CANIF:
                     result = CanIf_Transmit(route->DestPduId, PduInfoPtr);
+                    break;
+                case PDUR_DEST_DOIP:
+                    result = DoIP_Transmit(route->DestPduId, PduInfoPtr);
                     break;
                 case PDUR_DEST_DCM:
                 default:
@@ -447,6 +451,158 @@ void PduR_SecOCIfRxIndication(PduIdType SecOCRxPduId, const PduInfoType * PduInf
         {
             /* An authentic I-PDU of the interface type goes to a bus interface; the communication module follows later. */
             PduR_reportDetError(0x0BU, PDUR_E_INVALID_ID);
+        }
+    }
+}
+
+/* ---- DoIP: the diagnostic messages of the DoIP server, routed like the N-SDUs of CanTp ---- */
+
+BufReq_ReturnType PduR_DoIPStartOfReception(PduIdType DoIPRxPduId, const PduInfoType * Info, RetryType Result,
+                                            PduLengthType * AvailableBufferSizePtr)
+{
+    BufReq_ReturnType answer = BUFREQ_NOT_OK;
+    const PduR_RouteType * route;
+
+    if (PduR_Config == NULL_PTR)
+    {
+        PduR_reportDetError(0x0CU, PDUR_E_UNINIT);
+    }
+    else if ((Info == NULL_PTR) || (AvailableBufferSizePtr == NULL_PTR))
+    {
+        PduR_reportDetError(0x0CU, PDUR_E_PARAM_POINTER);
+    }
+    else
+    {
+        route = PduR_findRoute(PDUR_SOURCE_DOIP_RX, DoIPRxPduId);
+        if (route == NULL_PTR)
+        {
+            PduR_reportDetError(0x0CU, PDUR_E_INVALID_ID);
+        }
+        else if (route->DestModule == PDUR_DEST_DCM)
+        {
+            answer = Dcm_StartOfReception(route->DestPduId, Info, Result, AvailableBufferSizePtr);
+        }
+        else
+        {
+            PduR_reportDetError(0x0CU, PDUR_E_INVALID_ID);
+        }
+    }
+    return answer;
+}
+
+BufReq_ReturnType PduR_DoIPCopyRxData(PduIdType DoIPRxPduId, const PduInfoType * Info, RetryType * RetryPtr)
+{
+    BufReq_ReturnType answer = BUFREQ_NOT_OK;
+    const PduR_RouteType * route;
+
+    if (PduR_Config == NULL_PTR)
+    {
+        PduR_reportDetError(0x0DU, PDUR_E_UNINIT);
+    }
+    else if ((Info == NULL_PTR) || (RetryPtr == NULL_PTR))
+    {
+        PduR_reportDetError(0x0DU, PDUR_E_PARAM_POINTER);
+    }
+    else
+    {
+        route = PduR_findRoute(PDUR_SOURCE_DOIP_RX, DoIPRxPduId);
+        if (route == NULL_PTR)
+        {
+            PduR_reportDetError(0x0DU, PDUR_E_INVALID_ID);
+        }
+        else if (route->DestModule == PDUR_DEST_DCM)
+        {
+            answer = Dcm_CopyRxData(route->DestPduId, Info, RetryPtr);
+        }
+        else
+        {
+            PduR_reportDetError(0x0DU, PDUR_E_INVALID_ID);
+        }
+    }
+    return answer;
+}
+
+void PduR_DoIPRxIndication(PduIdType DoIPRxPduId, Std_ReturnType Result)
+{
+    const PduR_RouteType * route;
+
+    if (PduR_Config == NULL_PTR)
+    {
+        PduR_reportDetError(0x0EU, PDUR_E_UNINIT);
+    }
+    else
+    {
+        route = PduR_findRoute(PDUR_SOURCE_DOIP_RX, DoIPRxPduId);
+        if (route == NULL_PTR)
+        {
+            PduR_reportDetError(0x0EU, PDUR_E_INVALID_ID);
+        }
+        else if (route->DestModule == PDUR_DEST_DCM)
+        {
+            Dcm_TpRxIndication(route->DestPduId, Result);
+        }
+        else
+        {
+            PduR_reportDetError(0x0EU, PDUR_E_INVALID_ID);
+        }
+    }
+}
+
+BufReq_ReturnType PduR_DoIPCopyTxData(PduIdType DoIPTxPduId, const PduInfoType * Info, RetryType * RetryPtr,
+                                      PduLengthType * AvailableBufferSizePtr)
+{
+    BufReq_ReturnType answer = BUFREQ_NOT_OK;
+    const PduR_RouteType * route;
+
+    if (PduR_Config == NULL_PTR)
+    {
+        PduR_reportDetError(0x0FU, PDUR_E_UNINIT);
+    }
+    else if ((Info == NULL_PTR) || (RetryPtr == NULL_PTR) || (AvailableBufferSizePtr == NULL_PTR))
+    {
+        PduR_reportDetError(0x0FU, PDUR_E_PARAM_POINTER);
+    }
+    else
+    {
+        route = PduR_findRoute(PDUR_SOURCE_DOIP_TX, DoIPTxPduId);
+        if (route == NULL_PTR)
+        {
+            PduR_reportDetError(0x0FU, PDUR_E_INVALID_ID);
+        }
+        else if (route->DestModule == PDUR_DEST_DCM)
+        {
+            answer = Dcm_CopyTxData(route->DestPduId, Info, RetryPtr, AvailableBufferSizePtr);
+        }
+        else
+        {
+            PduR_reportDetError(0x0FU, PDUR_E_INVALID_ID);
+        }
+    }
+    return answer;
+}
+
+void PduR_DoIPTxConfirmation(PduIdType DoIPTxPduId, Std_ReturnType Result)
+{
+    const PduR_RouteType * route;
+
+    if (PduR_Config == NULL_PTR)
+    {
+        PduR_reportDetError(0x10U, PDUR_E_UNINIT);
+    }
+    else
+    {
+        route = PduR_findRoute(PDUR_SOURCE_DOIP_TX, DoIPTxPduId);
+        if (route == NULL_PTR)
+        {
+            PduR_reportDetError(0x10U, PDUR_E_INVALID_ID);
+        }
+        else if (route->DestModule == PDUR_DEST_DCM)
+        {
+            Dcm_TxConfirmation(route->DestPduId, Result);
+        }
+        else
+        {
+            PduR_reportDetError(0x10U, PDUR_E_INVALID_ID);
         }
     }
 }

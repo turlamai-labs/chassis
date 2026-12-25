@@ -47,6 +47,24 @@ const PduR_RouteType PduRRoutes[PDUR_ROUTE_COUNT] =
         CANTP_TX_SDU_DIAG_RESPONSE,
         PDUR_DEST_CANTP,
     },
+    {
+        PDUR_SOURCE_DOIP_RX,
+        (0U),
+        DCM_RX_SDU_DIAG_REQUEST_DOIP,
+        PDUR_DEST_DCM,
+    },
+    {
+        PDUR_SOURCE_DCM_TX,
+        DCM_TX_SDU_DIAG_RESPONSE_DOIP,
+        (0U),
+        PDUR_DEST_DOIP,
+    },
+    {
+        PDUR_SOURCE_DOIP_TX,
+        (0U),
+        DCM_TX_SDU_DIAG_RESPONSE_DOIP,
+        PDUR_DEST_DCM,
+    },
 };
 
 /* Top level configuration. */

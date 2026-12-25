@@ -15,6 +15,7 @@
  * @misra Host-only test code. Not subject to MISRA C:2012.
  */
 #include "Dcm_Stub.h"
+#include "Dcm.h"
 #include "CanTp.h"
 #include "Can_Host.h"
 #include "ComStack_Types.h"
@@ -223,4 +224,9 @@ void Dcm_TxConfirmation(PduIdType id, Std_ReturnType result)
         TxRecords[TxRecordCount].Result = (int)result;
         TxRecordCount++;
     }
+}
+
+uint8 Dcm_GetActiveSession(void)
+{
+    return DCM_SESSION_DEFAULT;
 }
