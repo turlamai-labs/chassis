@@ -50,7 +50,7 @@
 2. FBL 安全启动（#4）：带清单和签名的应用镜像，跳转前校验哈希与签名，校验失败留在 FBL；与 powertrain 的 `SecBoot`（#16）共同构成 Boot ROM → FBL → 应用、Boot ROM → ABL → 应用的验证链。
 3. 安全刷写（#5）：`Dcm` 增加 0x29 身份认证和 0x27 非对称变体，0x34/0x36/0x37 的下载数据按块带 CMAC 或签名，0x31 例程做签名校验和依赖检查，版本计数防回滚；powertrain 的 `Ucm`（#20）经本仓的 `Dcm` 客户端刷写 MCU 时走同一流程。
 4. `SecOC`（#6）：CAN、LIN 的新鲜值管理、发送侧 CMAC 生成、接收侧校验，`PduR`/`Com` 的受保护 PDU 格式，`casting` 的配置表；与 powertrain 的 `SecOC`（#34）对应，网关转发后重新认证。第一批已合入：接口型 PDU 的发送侧保护与接收侧校验（计数型新鲜值、AES-CMAC）、`PduR` 路由、`casting` 表；待补：LIN、`Com` 集成、新鲜值持久化、TP 型 PDU（CanTp 上的受保护诊断）。
-5. `IdsM`（#7）：总线异常（bus-off 风暴、异常帧）、诊断滥用（0x27 连续失败、错误种子）和限流，事件格式与 powertrain 的 `IdsM`（#19）相同，反应由项目定义（`Dem` 事件、下线）。
+5. `IdsM`（#7）：总线异常（bus-off 风暴、异常帧）、诊断滥用（0x27 连续失败、错误种子）和限流，事件格式与 powertrain 的 `IdsM`（#19）相同，反应由项目定义（`Dem` 事件、下线）。第一批已合入：五类规则表（bus-off 风暴、非预期帧、PDU 限流、0x27 失败、SecOC 校验失败）、窗口计数、与 powertrain 相同的事件格式、项目反应函数，`CanIf`/`Dcm`/`SecOC` 的传感器已接入；待补：`casting` 的规则表、`Com` 信号级限流、CanTp 多帧 Flood。
 
 验证：SoC 与 MCU 的镜像都用开发证书签名，篡改镜像后拒绝启动；刷写用开发密钥完成一次签名下载；SecOC 用开发密钥完成一次带 MAC 的收发，篡改后丢弃。
 

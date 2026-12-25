@@ -2,7 +2,7 @@
 
 Private, proprietary automotive base software stack in C: CAN, LIN and Ethernet communication, diagnostics (UDS, DoIP), NvM, and a flash bootloader. Organized in the AUTOSAR layers and naming so that it can replace a commercial AUTOSAR stack module by module, without depending on an AUTOSAR tool chain.
 
-**Status: stage 1 (Crc, Det, Can, CanIf, PduR, CanTp, Dcm server, Dem, Fls, Fee, NvM, Crypto, SecOC with host tests; the rest to come).** Nothing in here is production ready yet. See `docs/roadmap.md`.
+**Status: stage 1 (Crc, Det, Can, CanIf, PduR, CanTp, Dcm server, Dem, Fls, Fee, NvM, Crypto, SecOC, IdsM with host tests; the rest to come).** Nothing in here is production ready yet. See `docs/roadmap.md`.
 
 This is proprietary software. All rights are reserved by Ren Ji (ren.ji). No licence is granted by access to this repository; see `LICENSE.txt`.
 
@@ -12,7 +12,7 @@ This is proprietary software. All rights are reserved by Ren Ji (ren.ji). No lic
 | --- | --- |
 | `include/` | Public header of every module |
 | `src/core/` | Bus-independent services (Crc, Det, Dcm, Dem, Fee, NvM) |
-| `src/security/` | Security services: Crypto (key slots plus a pluggable engine; the host engine is a pure C reference) and SecOC (freshness counters, AES-CMAC, routed through PduR) now; IdsM to come |
+| `src/security/` | Security services: Crypto (key slots plus a pluggable engine; the host engine is a pure C reference) and SecOC (freshness counters, AES-CMAC, routed through PduR) and IdsM (rule tables with windows, events from CanIf, Dcm and SecOC) now; FBL to come |
 | `src/tp/` | Transport protocols (CanTp now, LinTp and J1939Tp to come) |
 | `src/bus/` | Bus interfaces: CanIf, PduR now; LinIf, EthIf, Com to come |
 | `src/net/`, `src/os/`, `src/boot/` | Ethernet, OS abstraction, bootloader (to come) |

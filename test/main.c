@@ -41,6 +41,10 @@ extern const unsigned int Test_EntryCount_Dem;
 extern const Test_Entry Test_Entries_Crypto[];
 extern const unsigned int Test_EntryCount_Crypto;
 
+/** Test list of test_idsm.c. */
+extern const Test_Entry Test_Entries_IdsM[];
+extern const unsigned int Test_EntryCount_IdsM;
+
 /**
  * @brief Run every case of one test list.
  * @param[in] entries The test cases.
@@ -68,6 +72,7 @@ int main(void)
     run_list(Test_Entries_Dem, Test_EntryCount_Dem);
     run_list(Test_Entries_Mem, Test_EntryCount_Mem);
     run_list(Test_Entries_Crypto, Test_EntryCount_Crypto);
+    run_list(Test_Entries_IdsM, Test_EntryCount_IdsM);
 
     return (Test_Summary() == 0) ? 0 : 1;
 }

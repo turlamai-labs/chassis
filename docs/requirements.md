@@ -69,6 +69,13 @@
 | SRS_SecOC_00004 | 校验：接收方以上一次接受的新鲜值为基准重建完整值，低于或等于上一次接受值的报文、被篡改的报文、用其他密钥保护的报文都判为失败并丢弃；认证信息恒定时间比较；通过校验的认证 PDU 经 `PduR_SecOCIfRxIndication` 交给路由表指定的模块 | `replay_tamper_and_other_key_are_rejected` |
 | SRS_SecOC_00005 | `SecOC_VerificationStatus` 返回某个接收 PDU 的最近一次校验结果（未校验、成功、失败）；未初始化、空指针、未知标识报告开发错误 | `services_report_development_errors` |
 | SRS_PduR_00006 | `PduR_SecOCTransmit` 与 `PduR_SecOCIfRxIndication` 按（来源、标识）路由受保护 PDU 与认证 PDU；CAN 接口的接收指示与发送确认按路由交给 `SecOC_RxIndication`、`SecOC_TxConfirmation` | `test_secoc.c` |
+| SRS_IdsM_00001 | `IdsM_Init` 检查配置（五张表的计数与状态数组一致、每条规则的上限和窗口不为零、同一张表里没有重复的对象），不合法报告 `IDSM_E_INIT_FAILED` 并保持未初始化；初始化清零全部计数器 | `configuration_rules_are_checked_at_init` |
+| SRS_IdsM_00002 | 总线：`CanIf` 在控制器 bus-off 后调用 `IdsM_BusOffNotification`，在收到没有接收 PDU 的帧时调用 `IdsM_UnexpectedFrame`；事件的限定值分别是控制器号和 CAN 标识 | `bus_off_storm_raises_an_event_per_limit`、`unexpected_frames_carry_the_identifier` |
+| SRS_IdsM_00003 | 限流：`CanIf` 每收到一帧调用 `IdsM_RxIndication`，监视该接收 PDU 的规则计数，事件的限定值是接收 PDU 标识 | `frames_of_a_pdu_raise_a_rate_event` |
+| SRS_IdsM_00004 | 诊断滥用：`Dcm` 在比对 0x27 的密钥后调用 `IdsM_SecurityAccess`，只有被拒绝的密钥计数，事件的限定值是安全等级 | `rejected_keys_raise_an_event_and_accepted_keys_do_not_count` |
+| SRS_IdsM_00005 | 报文安全：`SecOC` 在每次校验后调用 `IdsM_SecOCResult`，只有校验失败的报文计数，事件的限定值是 SecOC 接收 PDU 标识 | `rejected_secured_pdus_raise_an_event` |
+| SRS_IdsM_00006 | 窗口：每条规则在窗口内允许 `IdsMMaxCount` 次事件，达到上限时产生一个事件并重新开始一个窗口；`IdsM_MainFunction` 每调用一次窗口前进一格，安静的窗口清零计数器；未初始化时传感器静默忽略，`IdsM_MainFunction` 报告 `IDSM_E_UNINIT` | `bus_off_storm_raises_an_event_per_limit`、`sensors_are_ignored_before_init` |
+| SRS_IdsM_00007 | 事件格式与 `powertrain` 的 `IdsM` 相同：种类、规则序号、计数、限定值；事件交给配置里的项目反应函数，并由 `IdsM_GetLastEvent` 读取最近一次事件；没有事件、未初始化、空指针返回 `E_NOT_OK` 并报告相应的开发错误 | `services_report_development_errors` |
 | SRS_CanTp_00001 | 栈按 ISO 15765-2 提供单帧和多帧的发送与接收，支持标准和扩展寻址 | `test_cantp.c` |
 | SRS_CanTp_00002 | 发送：`CanTp_Transmit` 按长度发出单帧或首帧，首帧之后按接收方的流控帧（块大小、STmin）发送连续帧，每帧都等待 CAN 接口的确认 | `multi_frame_transmission_respects_block_size_and_stmin` |
 | SRS_CanTp_00003 | 接收：首帧到达时向上层申请缓冲区，申请不到时回复 OVFL 并丢弃；缓冲区分块消费，每块结束发 CTS 流控帧 | `multi_frame_reception_sends_flow_control_per_block`、`upper_layer_overflow_answers_with_flow_control_overflow` |
