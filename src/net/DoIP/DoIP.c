@@ -5,7 +5,7 @@
  * @description Reassembly of the messages of every connection, the
  *   services of ISO 13400-2 on UDP and TCP, the timers of the connections
  *   and the path of the diagnostic messages to and from Dcm.
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra MISRA C:2012 compliant. Deviations: none.

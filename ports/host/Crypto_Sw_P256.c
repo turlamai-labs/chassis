@@ -14,7 +14,7 @@
  *   reproduces its signatures, and a product port draws the nonce from
  *   the chip. A public point is checked against the curve equation before
  *   it is used. Nothing is allocated at run time.
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra MISRA C:2012 compliant. Deviations: none.

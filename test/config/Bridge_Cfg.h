@@ -7,7 +7,7 @@
  *   channel (the MCU image the FBL receives from the SoC's Ucm). This
  *   file mirrors the structure casting generates for the same ECU; the
  *   project must not edit it by hand.
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra MISRA C:2012 compliant. Deviations: none.

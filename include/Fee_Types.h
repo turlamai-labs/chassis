@@ -7,7 +7,7 @@
  *   into equal sectors; one of them is the active sector that takes the
  *   records of the block writes. Every configured block is one
  *   FeeBlockNumber with a fixed size.
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra MISRA C:2012 compliant. Deviations: none.

@@ -9,7 +9,7 @@
  *   ticks, the length of the user data and the notifications of the upper
  *   layers. The states and modes follow the AUTOSAR SWS NM.
  * @srs SRS_CanNm_00001
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra MISRA C:2012 compliant. Deviations: none.

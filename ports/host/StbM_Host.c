@@ -9,7 +9,7 @@
  *   few ppm over many advances adds up exactly. The file implements the
  *   counter port of StbM.h (StbM_CountGet, StbM_CountSetRateCorrection,
  *   StbM_CountGetRateCorrection).
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra Host-only test code. Not subject to MISRA C:2012.

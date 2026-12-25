@@ -7,7 +7,7 @@
  *   size. The area is divided into sectors that only Fls_Erase can reset
  *   to 0xFF and into virtual pages that Fls_Write programs in one go.
  *   Programming can only clear bits; a byte that is 0 stays 0.
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra MISRA C:2012 compliant. Deviations: none.

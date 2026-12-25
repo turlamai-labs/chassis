@@ -2,7 +2,7 @@
  * @file EthIf_Cfg.c
  * @module EthIf
  * @brief Configuration of the Ethernet interface for the host tests.
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra Host test configuration. Not subject to MISRA C:2012.

@@ -6,7 +6,7 @@
  *   Expected values are the published check values of the CRC-8/SAE-J1850,
  *   CRC-16/CCITT-FALSE and CRC-32/BZIP2 definitions for the string
  *   "123456789".
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra Host-only test code. Not subject to MISRA C:2012.

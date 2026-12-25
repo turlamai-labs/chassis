@@ -1,10 +1,10 @@
 # Chassis
 
-私有的车规基础软件栈，C 语言实现：CAN、LIN、以太网通信，UDS 与 DoIP 诊断，NvM 存储，以及刷写用的引导加载程序（FBL）。分层和命名沿用 AUTOSAR，目的是逐个模块替换商业 AUTOSAR 栈，同时不依赖任何 AUTOSAR 工具链。
+开源的车规基础软件栈，C 语言实现：CAN、LIN、以太网通信，UDS 与 DoIP 诊断，NvM 存储，以及刷写用的引导加载程序（FBL）。分层和命名沿用 AUTOSAR，目的是逐个模块替换商业 AUTOSAR 栈，同时不依赖任何 AUTOSAR 工具链。
 
-**当前状态：阶段 0（仓库、规范、CI、基础模块）。** 现在还没有达到可用程度的代码，后续安排见 `docs/roadmap.md`。
+**当前状态：阶段 1（Crc、Det、Can、CanIf、PduR、CanTp、Dcm 服务端、Dem、Fls、Fee、NvM、Crypto、SecOC、IdsM、FBL 安全启动、连接 SoC 的 Bridge、Os 调度表、StbM、Com、CanNm、WdgM、FiM、EthTSyn、Eth、EthIf、TcpIp、SoAd、DoIP 服务端，均带主机测试；其余待补）。** 目前没有任何部分达到可量产的程度，后续安排见 `docs/roadmap.md`。
 
-本仓库为专有软件，版权归 Ren Ji (ren.ji) 所有，保留所有权利。访问本仓库不构成任何许可，详见 `LICENSE.txt`。
+本仓库按 Apache License 2.0 授权，见 `LICENSE`。可在该许可条款下使用、修改和分发本软件；软件不提供任何担保。
 
 ## 目录
 
@@ -33,4 +33,4 @@ racket tools/check-headers.rkt .
 
 ## 配套仓库
 
-`casting`（私有，Racket）是配置工具：读取并校验 ECU 配置，生成本栈使用的 `<Module>_Cfg.h` 和 `<Module>_Cfg.c`。
+`casting`（开源，Racket）是配置工具：读取并校验 ECU 配置，生成本栈使用的 `<Module>_Cfg.h` 和 `<Module>_Cfg.c`。

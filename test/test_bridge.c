@@ -12,7 +12,7 @@
  *   header, sequence gaps, an unrouted channel, the E2E trailer hooks, a
  *   full receive buffer, a polled transport, the UDP transport and the
  *   development errors.
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra Host-only test code. Not subject to MISRA C:2012.

@@ -6,7 +6,7 @@
  *   Counts the notifications the CAN interface gives the CAN state manager
  *   and keeps the last error state and mode for inspection. Nothing in here
  *   is called by the stack itself.
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra Host-only test code. Not subject to MISRA C:2012.

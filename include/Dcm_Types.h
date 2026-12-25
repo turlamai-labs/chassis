@@ -16,7 +16,7 @@
  *   stands for session n, bit n of a security mask stands for security
  *   level n. A request is served when the active session and the active
  *   security level are both set in the row.
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.2.0
  * @misra MISRA C:2012 compliant. Deviations: none.

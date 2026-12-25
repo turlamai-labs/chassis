@@ -9,7 +9,7 @@
  *   sets; a global time base is synchronised by a time sync module through
  *   StbM_BusSetGlobalTime and may be rate corrected by the counter.
  * @srs SRS_StbM_00001
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra MISRA C:2012 compliant. Deviations: none.

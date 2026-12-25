@@ -11,7 +11,7 @@
  *   and one table of receive PDUs. The freshness counters of the
  *   transmit PDUs and the last accepted counters of the receive PDUs are
  *   kept by the module itself.
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra MISRA C:2012 compliant. Deviations: none.

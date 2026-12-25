@@ -10,7 +10,7 @@
  *   count), the restart of the window after an event, the clearing of a
  *   quiet window, the sensors that do not count and the development
  *   errors of the services and of the configuration.
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra Host-only test code. Not subject to MISRA C:2012.

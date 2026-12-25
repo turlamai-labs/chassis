@@ -14,7 +14,7 @@
  *   the stack reports every incident and the configuration decides which
  *   ones are watched.
  * @srs SRS_IdsM_00001 SRS_IdsM_00002 SRS_IdsM_00003 SRS_IdsM_00004 SRS_IdsM_00005 SRS_IdsM_00006 SRS_IdsM_00007
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra MISRA C:2012 compliant. Deviations: none.

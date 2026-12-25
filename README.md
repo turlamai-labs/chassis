@@ -1,9 +1,9 @@
 # Chassis
 
-Private, proprietary automotive base software stack in C: CAN, LIN and Ethernet communication, diagnostics (UDS, DoIP), NvM, and a flash bootloader. Organized in the AUTOSAR layers and naming so that it can replace a commercial AUTOSAR stack module by module, without depending on an AUTOSAR tool chain.
+Open source automotive base software stack in C: CAN, LIN and Ethernet communication, diagnostics (UDS, DoIP), NvM, and a flash bootloader. Organized in the AUTOSAR layers and naming so that it can replace a commercial AUTOSAR stack module by module, without depending on an AUTOSAR tool chain.
 
 **Status: stage 1 (Crc, Det, Can, CanIf, PduR, CanTp, Dcm server, Dem, Fls, Fee, NvM, Crypto, SecOC, IdsM, FBL secure boot, the Bridge link to the SoC, the Os schedule tables, StbM, Com, CanNm, WdgM, FiM, EthTSyn, Eth, EthIf, TcpIp, SoAd, DoIP server with host tests; the rest to come).** Nothing in here is production ready yet. See `docs/roadmap.md`.
-This is proprietary software. All rights are reserved by Ren Ji (ren.ji). No licence is granted by access to this repository; see `LICENSE.txt`.
+Licensed under the Apache License, Version 2.0; see `LICENSE`. You may use, modify and distribute this software under the terms of that licence. It is provided without warranty of any kind.
 
 ## Layout
 
@@ -95,4 +95,4 @@ racket tools/joint-build.rkt casting=<casting checkout>
 
 ## Related repository
 
-`casting` (private, Racket) is the configuration tool that validates an ECU configuration and generates the `<Module>_Cfg.h` and `<Module>_Cfg.c` files consumed by this stack.
+`casting` (open source, Racket) is the configuration tool that validates an ECU configuration and generates the `<Module>_Cfg.h` and `<Module>_Cfg.c` files consumed by this stack.

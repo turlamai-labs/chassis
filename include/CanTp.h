@@ -13,7 +13,7 @@
  *   PduR_CanTpCopyRxData; on transmission the upper layer provides the
  *   data through PduR_CanTpCopyTxData. The module never stores a complete
  *   message; only one frame at a time.
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra MISRA C:2012 compliant. Deviations: none.

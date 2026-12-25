@@ -7,7 +7,7 @@
  *   generated Dcm_Cfg.c names the handlers in its service table; the
  *   diagnostic manager itself decides nothing about which service runs
  *   in which session, that is configuration.
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra MISRA C:2012 compliant. Deviations: none.

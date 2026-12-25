@@ -6,7 +6,7 @@
  *   Reports events and checks the bits of the status byte of ISO 14229-1,
  *   the operation cycle, the clear request by group and the three queries
  *   of the diagnostic manager.
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra Host-only test code. Not subject to MISRA C:2012.

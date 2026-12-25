@@ -17,7 +17,7 @@
  *   this file are implemented by the project; ports/host/EthTSyn_Host.c
  *   is the reference for the host tests.
  * @srs SRS_EthTSyn_00001 SRS_EthTSyn_00002 SRS_EthTSyn_00003 SRS_EthTSyn_00004 SRS_EthTSyn_00005 SRS_EthTSyn_00006
- * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
+ * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji
  * @version 0.1.0
  * @misra MISRA C:2012 compliant. Deviations: none.
