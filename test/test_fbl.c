@@ -169,14 +169,17 @@ static void buildImage(uint8 * Image, uint32 SecurityVersion, uint32 Flags, uint
     CHECK(Crypto_EcdsaSign(SLOT_PRIVATE, Digest, &Image[Length]) == E_OK);
 }
 
-/* Writes an image into the flash in whole pages. */
+/* Writes an image into the flash in chunks; the last one may be shorter. */
 static void flashImage(Fls_AddressType Base, const uint8 * Image, unsigned int Length)
 {
     unsigned int Offset;
 
     for (Offset = 0U; Offset < Length; Offset += WRITE_CHUNK)
     {
-        CHECK(Fls_Write(Base + Offset, &Image[Offset], WRITE_CHUNK) == E_OK);
+        const unsigned int Rest = Length - Offset;
+        const Fls_LengthType Chunk = (Fls_LengthType)((Rest < WRITE_CHUNK) ? Rest : WRITE_CHUNK);
+
+        CHECK(Fls_Write(Base + Offset, &Image[Offset], Chunk) == E_OK);
         CHECK(Fls_GetJobResult() == MEMIF_JOB_OK);
     }
 }

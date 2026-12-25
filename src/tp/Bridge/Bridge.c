@@ -317,7 +317,7 @@ static void Bridge_Parse(void)
         flags = Bridge_Frame[5];
         total = (uint16)(BRIDGE_HEADER_SIZE + length + BRIDGE_CRC_SIZE);
         if ((Bridge_Frame[4] != BRIDGE_VERSION) ||
-            ((flags & (uint8)(~BRIDGE_FLAG_KNOWN)) != 0U) ||
+            ((flags & (uint8)((~(uint32)BRIDGE_FLAG_KNOWN) & 0xFFU)) != 0U) ||
             (length == 0U) || (length > BRIDGE_PAYLOAD_MAX))
         {
             Bridge_Statistics.FramesCorrupted++;

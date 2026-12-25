@@ -48,9 +48,11 @@ extern const unsigned int Test_EntryCount_Dem;
 extern const Test_Entry Test_Entries_Crypto[];
 extern const unsigned int Test_EntryCount_Crypto;
 
-/** Test list of test_bridge.c. */
+/** Test list of test_bridge.c (POSIX only: the host UDP transport needs poll and the BSD socket structures). */
+#if !defined(_WIN32)
 extern const Test_Entry Test_Entries_Bridge[];
 extern const unsigned int Test_EntryCount_Bridge;
+#endif
 
 /** Test list of test_os.c. */
 extern const Test_Entry Test_Entries_Os[];
@@ -93,7 +95,9 @@ int main(void)
     run_list(Test_Entries_Dem, Test_EntryCount_Dem);
     run_list(Test_Entries_Mem, Test_EntryCount_Mem);
     run_list(Test_Entries_Crypto, Test_EntryCount_Crypto);
+#if !defined(_WIN32)
     run_list(Test_Entries_Bridge, Test_EntryCount_Bridge);
+#endif
     run_list(Test_Entries_Os, Test_EntryCount_Os);
     run_list(Test_Entries_IdsM, Test_EntryCount_IdsM);
     run_list(Test_Entries_Fbl, Test_EntryCount_Fbl);
