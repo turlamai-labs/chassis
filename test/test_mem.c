@@ -21,6 +21,7 @@
 #include "Fee_Cfg.h"
 #include "NvM.h"
 #include "NvM_Cfg.h"
+#include "NvM_Test_Cbk.h"
 
 static const Fls_ConfigType Flash =
 {

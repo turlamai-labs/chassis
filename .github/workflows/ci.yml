@@ -40,5 +40,31 @@ jobs:
           version: 'stable'
       - name: Check file headers and comments
         run: racket tools/check-headers.rkt .
+
+  # The host tests are built once more against a configuration generated
+  # by the main branch of casting, so that a change on either side that
+  # breaks the agreement between the two repositories is caught here.
+  joint-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out casting
+        uses: actions/checkout@v4
+        with:
+          repository: turlamai/casting
+          ref: main
+          token: ${{ secrets.CROSS_REPO_READ_TOKEN }}
+          path: casting
+          persist-credentials: false
+      - uses: Bogdanp/setup-racket@v1.16
+        with:
+          version: 'stable'
+      # casting needs these packages; keel is pinned as in the CI of casting.
+      - name: Install the packages of casting
+        run: |
+          raco pkg install --auto --no-docs https://github.com/turlamai/keel.git#09c6f93aead2faaed75cc143ed05ffe243bd0404
+          raco pkg install --auto --no-docs mcp-stdio
+      - name: Regenerate the configuration, build and test
+        run: racket tools/joint-build.rkt casting=${{ github.workspace }}/casting
       - name: Check crypto constant tables
         run: racket tools/crypto-tables.rkt
