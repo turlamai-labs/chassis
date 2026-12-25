@@ -23,6 +23,8 @@
 #include "Crypto_Sw.h"
 #include "Fbl.h"
 #include "Fbl_Cfg.h"
+#include "Fbl_Prog.h"
+#include "Dcm_Cbk.h"
 
 #define SLOT_PUBLIC                (1U)
 #define SLOT_PRIVATE               (2U)
@@ -331,6 +333,206 @@ TEST_CASE(second_slot_starts_when_the_first_is_damaged)
     CHECK(Started == ENTRY_B);
 }
 
+/* ---- Fbl_Prog: download and programming routines ---- */
+static Std_ReturnType DependenciesAnswer = E_OK;
+static unsigned int Commits;
+static Std_ReturnType onDependencies(void)
+{
+    return DependenciesAnswer;
+}
+static Std_ReturnType onReadCounter(uint32 * VersionPtr)
+{
+    *VersionPtr = MinimumVersion;
+    return E_OK;
+}
+static Std_ReturnType onCommitCounter(uint32 Version)
+{
+    /* The project keeps one counter for boot and for flashing. */
+    MinimumVersion = Version;
+    Commits++;
+    return E_OK;
+}
+static void expect_prog_error(unsigned int errorId)
+{
+    Det_ErrorType error;
+
+    CHECK(Det_GetLastError(&error) == E_OK);
+    CHECK(error.ModuleId == FBL_PROG_MODULE_ID);
+    CHECK(error.ErrorId == errorId);
+}
+static void setupProg(void)
+{
+    static const Fbl_ProgConfigType configuration =
+    {
+        1U,      /* target slot: the second one */
+        1024U,   /* erase block */
+        onDependencies,
+        onReadCounter,
+        onCommitCounter
+    };
+    start();
+    Commits = 0U;
+    DependenciesAnswer = E_OK;
+    CHECK(Fbl_Prog_Init(&configuration) == E_OK);
+}
+/* Downloads a complete image into the target slot through the callbacks and
+ * returns the result byte of the memory check. */
+static uint8 downloadImage(const uint8 * Image, unsigned int Length)
+{
+    unsigned int Offset;
+    uint8 result = 0xFFU;
+    uint32 resultLength = 1U;
+    CHECK(Fbl_Prog_RequestDownload(SLOT_B_BASE, Length) == 0U);
+    for (Offset = 0U; Offset < Length; Offset += WRITE_CHUNK)
+    {
+        const unsigned int chunk = ((Length - Offset) < WRITE_CHUNK) ? (Length - Offset) : WRITE_CHUNK;
+        CHECK(Fbl_Prog_TransferData(SLOT_B_BASE + Offset, &Image[Offset], (uint32)chunk) == 0U);
+    }
+    CHECK(Fls_Compare(SLOT_B_BASE, Image, (Fls_LengthType)Length) == E_OK);
+    CHECK(Fbl_Prog_RequestTransferExit(SLOT_B_BASE, Length, Length) == 0U);
+    CHECK(Fbl_Prog_RoutineControl(DCM_ROUTINE_START, FBL_PROG_RID_CHECK_MEMORY, NULL_PTR, 0U, &result,
+                                  &resultLength, 1U) == 0U);
+    CHECK(resultLength == 1U);
+    return result;
+}
+
+TEST_CASE(prog_services_before_init_report_uninit)
+{
+    uint8 result = 0U;
+    uint32 resultLength = 1U;
+    CHECK(Fbl_Prog_RequestDownload(SLOT_B_BASE, 1024U) == DCM_NRC_CONDITIONS_NOT_CORRECT);
+    CHECK(Fbl_Prog_TransferData(SLOT_B_BASE, Installed, 8U) == DCM_NRC_CONDITIONS_NOT_CORRECT);
+    CHECK(Fbl_Prog_RequestTransferExit(SLOT_B_BASE, 0U, 1024U) == DCM_NRC_CONDITIONS_NOT_CORRECT);
+    CHECK(Fbl_Prog_RoutineControl(DCM_ROUTINE_START, FBL_PROG_RID_CHECK_MEMORY, NULL_PTR, 0U, &result,
+                                 &resultLength, 1U) == DCM_NRC_CONDITIONS_NOT_CORRECT);
+}
+
+TEST_CASE(prog_init_rejects_unusable_configurations)
+{
+    Fbl_ProgConfigType config =
+    {
+        1U, 1024U, onDependencies, onReadCounter, onCommitCounter
+    };
+    start();
+    CHECK(Fbl_Prog_Init(NULL_PTR) == E_NOT_OK);
+    expect_prog_error(FBL_PROG_E_PARAM_POINTER);
+    config.FblProgEraseBlockSize = 0U;
+    CHECK(Fbl_Prog_Init(&config) == E_NOT_OK);
+    expect_prog_error(FBL_PROG_E_INIT_FAILED);
+    config.FblProgEraseBlockSize = 1024U;
+    config.FblProgTargetSlot = 9U;
+    CHECK(Fbl_Prog_Init(&config) == E_NOT_OK);
+    expect_prog_error(FBL_PROG_E_INIT_FAILED);
+    CHECK(Fbl_Prog_RequestDownload(SLOT_B_BASE, 1024U) == DCM_NRC_CONDITIONS_NOT_CORRECT);
+}
+
+TEST_CASE(download_stays_inside_the_target_slot)
+{
+    setupProg();
+    /* Before, behind and past the slot; not at an erase block. */
+    CHECK(Fbl_Prog_RequestDownload(SLOT_A_BASE, 1024U) == DCM_NRC_REQUEST_OUT_OF_RANGE);
+    CHECK(Fbl_Prog_RequestDownload(SLOT_B_BASE + SLOT_SIZE, 1024U) == DCM_NRC_REQUEST_OUT_OF_RANGE);
+    CHECK(Fbl_Prog_RequestDownload(SLOT_B_BASE + 8U * 1024U, 1024U) == DCM_NRC_REQUEST_OUT_OF_RANGE);
+    CHECK(Fbl_Prog_RequestDownload(SLOT_B_BASE + 100U, 1024U) == DCM_NRC_REQUEST_OUT_OF_RANGE);
+    CHECK(Fbl_Prog_RequestDownload(SLOT_B_BASE, 0U) == DCM_NRC_INCORRECT_MESSAGE_LENGTH);
+    /* No download is open: nothing to transfer or exit. */
+    CHECK(Fbl_Prog_TransferData(SLOT_B_BASE, Installed, 8U) == DCM_NRC_REQUEST_SEQUENCE_ERROR);
+    CHECK(Fbl_Prog_RequestTransferExit(SLOT_B_BASE, 0U, 1024U) == DCM_NRC_REQUEST_SEQUENCE_ERROR);
+}
+
+TEST_CASE(download_erases_writes_and_exits_completely)
+{
+    uint8 block[WRITE_CHUNK];
+    unsigned int i;
+    setupProg();
+    installImage(SLOT_B_BASE, 3U);
+    CHECK(Fbl_Prog_RequestDownload(SLOT_B_BASE, IMAGE_WITH_SIGNATURE) == 0U);
+    /* The erase block covers the whole announced range: an old image is gone. */
+    CHECK(Fls_Read(SLOT_B_BASE, block, 8U) == E_OK);
+    for (i = 0U; i < 8U; i++)
+    {
+        CHECK(block[i] == 0xFFU);
+    }
+    /* Blocks must follow each other and stay in the announced range. */
+    CHECK(Fbl_Prog_TransferData(SLOT_B_BASE + 8U, Installed, 8U) == DCM_NRC_REQUEST_OUT_OF_RANGE);
+    CHECK(Fbl_Prog_TransferData(SLOT_B_BASE, NULL_PTR, 8U) == DCM_NRC_INCORRECT_MESSAGE_LENGTH);
+    CHECK(Fbl_Prog_TransferData(SLOT_B_BASE, Installed, 0U) == DCM_NRC_INCORRECT_MESSAGE_LENGTH);
+    CHECK(Fbl_Prog_TransferData(SLOT_B_BASE, Installed, IMAGE_WITH_SIGNATURE + 8U) == DCM_NRC_REQUEST_OUT_OF_RANGE);
+    CHECK(Fbl_Prog_TransferData(SLOT_B_BASE, Installed, WRITE_CHUNK) == 0U);
+    /* Leaving early or with other numbers is refused. */
+    CHECK(Fbl_Prog_RequestTransferExit(SLOT_B_BASE, WRITE_CHUNK, IMAGE_WITH_SIGNATURE) == DCM_NRC_REQUEST_OUT_OF_RANGE);
+    CHECK(Fbl_Prog_RequestTransferExit(SLOT_A_BASE, IMAGE_WITH_SIGNATURE, IMAGE_WITH_SIGNATURE) == DCM_NRC_REQUEST_OUT_OF_RANGE);
+    for (i = WRITE_CHUNK; i < IMAGE_WITH_SIGNATURE; i += WRITE_CHUNK)
+    {
+        const unsigned int chunk = ((IMAGE_WITH_SIGNATURE - i) < WRITE_CHUNK) ? (IMAGE_WITH_SIGNATURE - i) : WRITE_CHUNK;
+        CHECK(Fbl_Prog_TransferData(SLOT_B_BASE + i, &Installed[i], (uint32)chunk) == 0U);
+    }
+    CHECK(Fbl_Prog_RequestTransferExit(SLOT_B_BASE, IMAGE_WITH_SIGNATURE, IMAGE_WITH_SIGNATURE) == 0U);
+    /* The download is closed. */
+    CHECK(Fbl_Prog_TransferData(SLOT_B_BASE + IMAGE_WITH_SIGNATURE, Installed, 8U) == DCM_NRC_REQUEST_SEQUENCE_ERROR);
+    CHECK(Fls_Compare(SLOT_B_BASE, Installed, (Fls_LengthType)IMAGE_WITH_SIGNATURE) == E_OK);
+}
+
+TEST_CASE(memory_check_verifies_the_download_and_raises_the_counter)
+{
+    uint8 result = 0xFFU;
+    uint32 resultLength = 1U;
+    setupProg();
+    /* Slot A holds an older image; the download goes to slot B. */
+    installImage(SLOT_A_BASE, 2U);
+    buildImage(Installed, 5U, FBL_FLAG_COMPLETE, IMAGE_LENGTH);
+    CHECK(downloadImage(Installed, IMAGE_WITH_SIGNATURE) == FBL_PROG_MEMORY_OK);
+    CHECK(Commits == 1U);
+    CHECK(MinimumVersion == 5U);
+    /* The older image of slot A can no longer boot. */
+    CHECK(Fbl_VerifyImage(0U) == E_NOT_OK);
+    CHECK(Fbl_GetVerifyResult(0U) == FBL_VERIFY_ROLLBACK);
+    CHECK(Fbl_VerifyImage(1U) == E_OK);
+    CHECK(Fbl_GetSecurityVersion(1U, &MinimumVersion) == E_OK);
+    CHECK(MinimumVersion == 5U);
+    /* A memory check with no room for the result is refused before verifying. */
+    resultLength = 0U;
+    CHECK(Fbl_Prog_RoutineControl(DCM_ROUTINE_START, FBL_PROG_RID_CHECK_MEMORY, NULL_PTR, 0U, &result,
+                                 &resultLength, 0U) == DCM_NRC_RESPONSE_TOO_LONG);
+    resultLength = 1U;
+    CHECK(Fbl_Prog_RoutineControl(DCM_ROUTINE_START, FBL_PROG_RID_CHECK_MEMORY, NULL_PTR, 0U, &result,
+                                 &resultLength, 1U) == 0U);
+    CHECK(result == FBL_PROG_MEMORY_OK);
+    /* Committing the same version again is still one commit per check. */
+    CHECK(Commits == 2U);
+}
+
+TEST_CASE(memory_check_reports_a_damaged_download)
+{
+    setupProg();
+    buildImage(Installed, 4U, FBL_FLAG_COMPLETE, IMAGE_LENGTH);
+    Installed[IMAGE_LENGTH - 1U] ^= 0xFFU;
+    CHECK(downloadImage(Installed, IMAGE_WITH_SIGNATURE) == (uint8)FBL_VERIFY_SIGNATURE_REJECTED);
+    CHECK(Commits == 0U);
+    CHECK(MinimumVersion == 1U);
+}
+
+TEST_CASE(routines_reject_what_they_do_not_do)
+{
+    uint8 result = 0U;
+    uint32 resultLength = 1U;
+    setupProg();
+    CHECK(Fbl_Prog_RoutineControl(DCM_ROUTINE_STOP, FBL_PROG_RID_CHECK_MEMORY, NULL_PTR, 0U, &result,
+                                 &resultLength, 1U) == DCM_NRC_REQUEST_OUT_OF_RANGE);
+    CHECK(Fbl_Prog_RoutineControl(DCM_ROUTINE_START, 0x1234U, NULL_PTR, 0U, &result, &resultLength, 1U)
+          == DCM_NRC_REQUEST_OUT_OF_RANGE);
+    CHECK(Fbl_Prog_RoutineControl(DCM_ROUTINE_START, FBL_PROG_RID_CHECK_MEMORY, Installed, 1U, &result,
+                                  &resultLength, 1U) == DCM_NRC_INCORRECT_MESSAGE_LENGTH);
+    /* The dependency check follows the project and has no result record. */
+    CHECK(Fbl_Prog_RoutineControl(DCM_ROUTINE_START, FBL_PROG_RID_CHECK_DEPENDENCIES, NULL_PTR, 0U, &result,
+                                  &resultLength, 1U) == 0U);
+    CHECK(resultLength == 0U);
+    DependenciesAnswer = E_NOT_OK;
+    CHECK(Fbl_Prog_RoutineControl(DCM_ROUTINE_START, FBL_PROG_RID_CHECK_DEPENDENCIES, NULL_PTR, 0U, &result,
+                                  &resultLength, 1U) == DCM_NRC_CONDITIONS_NOT_CORRECT);
+}
+
+
 TEST_LIST(Fbl,
     TEST_ENTRY(init_rejects_impossible_configurations),
     TEST_ENTRY(services_before_init_report_uninit),
@@ -341,4 +543,11 @@ TEST_LIST(Fbl,
     TEST_ENTRY(length_outside_the_slot_is_rejected),
     TEST_ENTRY(erased_slot_is_empty),
     TEST_ENTRY(wrong_slot_id_is_refused),
-    TEST_ENTRY(second_slot_starts_when_the_first_is_damaged));
+    TEST_ENTRY(second_slot_starts_when_the_first_is_damaged),
+    TEST_ENTRY(prog_services_before_init_report_uninit),
+    TEST_ENTRY(prog_init_rejects_unusable_configurations),
+    TEST_ENTRY(download_stays_inside_the_target_slot),
+    TEST_ENTRY(download_erases_writes_and_exits_completely),
+    TEST_ENTRY(memory_check_verifies_the_download_and_raises_the_counter),
+    TEST_ENTRY(memory_check_reports_a_damaged_download),
+    TEST_ENTRY(routines_reject_what_they_do_not_do));
