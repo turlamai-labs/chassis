@@ -26,6 +26,8 @@
 #include "Dcm_Cfg.h"
 #include "Dcm_Cbk.h"
 #include "Dcm_Cbk_Stub.h"
+#include "Dem.h"
+#include "Dem_Cfg.h"
 #include "Det.h"
 
 #define RX_PHYS          (0x7E1U)
@@ -48,6 +50,8 @@ static void setup(void)
     CanTp_Init(&CanTp_Configuration);
     Dcm_Cbk_Stub_Reset();
     Det_Clear();
+    (void)Dem_Init(&Dem_Configuration);
+    (void)Dem_SetEventStatus(DEM_EVENT_SENSOR_OPEN, DEM_EVENT_STATUS_FAILED);
     Dcm_Init(&Dcm_Configuration);
 }
 
@@ -539,7 +543,7 @@ TEST_CASE(communication_control_answer_may_be_suppressed)
 TEST_CASE(read_dtc_information_counts_by_status_mask)
 {
     const unsigned char tester[3] = {0x19U, 0x01U, 0x01U};
-    const unsigned char expected[5] = {0x59U, 0x01U, 0x0FU, 0x00U, 0x01U};
+    const unsigned char expected[5] = {0x59U, 0x01U, 0x7FU, 0x00U, 0x01U};
 
     setup();
     request(RX_PHYS, tester, 3U);
@@ -549,7 +553,8 @@ TEST_CASE(read_dtc_information_counts_by_status_mask)
 TEST_CASE(read_dtc_information_lists_by_status_mask)
 {
     const unsigned char tester[3] = {0x19U, 0x02U, 0x01U};
-    const unsigned char expected[7] = {0x59U, 0x02U, 0x0FU, 0x12U, 0x34U, 0x56U, 0x09U};
+    /* Availability 0x7F: the five failure bits and the two untested bits. */
+    const unsigned char expected[7] = {0x59U, 0x02U, 0x7FU, 0x12U, 0x34U, 0x57U, 0x2FU};
 
     setup();
     request(RX_PHYS, tester, 3U);

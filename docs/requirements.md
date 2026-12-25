@@ -40,6 +40,11 @@
 | SRS_Dcm_00010 | 0x14 清除 DTC：清除 `Dem` 的 DTC 状态，非法组回 0x31 | `clear_diagnostic_information_calls_dem` |
 | SRS_Dcm_00011 | 应答路由：功能寻址收到的请求只对会话控制和 testerPresent 应答，其余服务不应答；应答走协议行配置的发送 PDU | `functional_request_answers_only_session_control` |
 | SRS_Dcm_00012 | 开发错误按 `DCM_DEV_ERROR_DETECT` 报告：未初始化、无效标识、空指针、配置不符 | `invalid_id_reports_development_error` |
+| SRS_Dem_00001 | `Dem_Init` 按配置的事件表初始化状态字节，每个事件初始化为“本操作周期未测试、上次清除后未测试”（0x50）；未初始化时所有服务报告 `DEM_E_UNINIT`；`Dem_DeInit` 回到未初始化状态 | `init_marks_every_event_untested`、`services_before_init_report_uninit` |
+| SRS_Dem_00002 | 事件报告：FAILED 置位 testFailed、testFailedThisOperationCycle、pendingDTC、confirmedDTC、testFailedSinceLastClear 并清两个未测试位；PASSED 清 testFailed 和两个未测试位 | `failed_report_sets_failure_bits`、`passed_report_clears_test_failed`、`passed_report_of_healthy_event_clears_untested_bits` |
+| SRS_Dem_00003 | 操作周期：周期开始时清 testFailedThisOperationCycle 并重新置位 testNotCompletedThisOperationCycle，其余位保持 | `operation_cycle_clears_cycle_bits` |
+| SRS_Dem_00004 | 清除 DTC：`Dem_ClearDTC(0xFFFFFF)` 清全部事件的状态字节；否则按组（高两字节相等且组掩码命中）清除，无匹配回 `E_NOT_OK` | `clear_all_clears_every_event`、`clear_by_group_clears_matching_events_only`、`clear_without_match_fails`、`unknown_event_is_rejected`、`null_pointer_is_rejected`、`unknown_operation_cycle_is_rejected` |
+| SRS_Dem_00005 | 状态查询：`Dem_GetDTCStatusAvailability` 返回支持的位（失败位与未测试位），`Dem_GetNumberOfDTCByStatusMask` 与 `Dem_GetDTCByStatusMask` 按状态掩码计数和按序号读取；掩码 0 匹配全部事件 | `availability_reports_kept_bits`、`count_by_status_mask_counts_matching_events`、`read_by_status_mask_walks_matching_events` |
 | SRS_CanTp_00001 | 栈按 ISO 15765-2 提供单帧和多帧的发送与接收，支持标准和扩展寻址 | `test_cantp.c` |
 | SRS_CanTp_00002 | 发送：`CanTp_Transmit` 按长度发出单帧或首帧，首帧之后按接收方的流控帧（块大小、STmin）发送连续帧，每帧都等待 CAN 接口的确认 | `multi_frame_transmission_respects_block_size_and_stmin` |
 | SRS_CanTp_00003 | 接收：首帧到达时向上层申请缓冲区，申请不到时回复 OVFL 并丢弃；缓冲区分块消费，每块结束发 CTS 流控帧 | `multi_frame_reception_sends_flow_control_per_block`、`upper_layer_overflow_answers_with_flow_control_overflow` |

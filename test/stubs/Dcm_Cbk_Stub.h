@@ -25,8 +25,7 @@
 #define DCM_CBK_STUB_KEY                   {0xA5U, 0x5AU, 0xA5U, 0x5AU}
 #define DCM_CBK_STUB_MAX_WRITE           (8U)
 #define DCM_CBK_STUB_ROUTINE              (0x0301U)
-#define DCM_CBK_STUB_DTC_CONFIRMED        (0x123456U)  /* Status: testFailed and confirmedDTC. */
-#define DCM_CBK_STUB_DTC_PENDING          (0x000001U)  /* Status: confirmedDTC only. */
+#define DCM_CBK_STUB_DTC_FAILED           (0x123457UL) /* The event the setup reports as failed. */
 
 /**
  * @brief Forget every record.
