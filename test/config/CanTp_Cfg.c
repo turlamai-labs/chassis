@@ -24,16 +24,16 @@ const CanTp_RxNPduType CanTp_RxSdus[CANTP_RX_SDU_COUNT] =
 {
     {
         (0U),                               /* id */
-        CANTP_CHANNEL_DIAG,                 /* channel */
         CANIF_RX_PDU_DIAG_REQUEST_PHYSICAL, /* frame */
+        CANTP_CHANNEL_DIAG,                 /* channel */
         CANTP_PHYSICAL,                     /* addressing */
         (0U),                               /* address */
         (8U),                               /* dlc */
     },
     {
         (1U),
-        CANTP_CHANNEL_DIAG,
         CANIF_RX_PDU_DIAG_REQUEST_FUNCTIONAL,
+        CANTP_CHANNEL_DIAG,
         CANTP_FUNCTIONAL,
         (0U),
         (8U),
@@ -45,8 +45,8 @@ const CanTp_TxNPduType CanTp_TxSdus[CANTP_TX_SDU_COUNT] =
 {
     {
         (0U),                               /* id */
-        CANTP_CHANNEL_DIAG,                 /* channel */
         CANIF_TX_PDU_DIAG_RESPONSE,         /* frame */
+        CANTP_CHANNEL_DIAG,                 /* channel */
         CANTP_PHYSICAL,                     /* addressing */
         (0U),                               /* address */
         (8U),                               /* dlc */
