@@ -15,7 +15,7 @@ Chassis 是一套手写的车规基础软件栈，覆盖 CAN、LIN、以太网�
  通信服务    Com  ComM  NM  CanTp  LinTp  J1939Tp  DoIP  SoAd  TcpIp
  接口层      PduR  CanIf  LinIf  EthIf  IoHwAb
  驱动层      Can  Lin  Eth  Fls  Spi  Adc  Port  Dio  Mcu  Gpt  Icu  Wdg
- 操作系统抽象  Osal（任务、中断、临界区、告警）
+ 操作系统      Os（计数器、调度表、任务激活与时序监控）、Osal（中断、临界区、告警）
  ─────────────────────────────────────────────
  硬件（由各项目的移植层对接，本仓只含主机参考移植）
 ```
@@ -32,7 +32,7 @@ src/
   bus/         Can、Lin、Eth 驱动及 CanIf、LinIf、EthIf、PduR、Com
   tp/          CanTp、LinTp、J1939Tp、Bridge
   net/         TcpIp 适配、SoAd、DoIP
-  os/          Osal
+  os/          Os（调度表）、Osal
   boot/        FBL（引导加载程序）
 ports/host/    主机参考移植，供单元测试和仿真使用
 config/        配置工具的输出目录，不入库
@@ -152,6 +152,18 @@ FBL 是独立的应用，复用本仓的 Can、CanIf、PduR、CanTp、Fls、Crc�
 接收方把字节放进一个环，从环头解析：帧前不是起点的字节直接丢弃；头部不合法或 CRC 不符的帧只丢掉一个字节，解析器从坏帧起点之后继续寻找，紧随其后的合法帧仍能收到。序号只用来计数（丢失和乱序），不丢弃帧：UDP 这类数据报传输本来就可能丢帧。可选的一对 E2E 钩子由项目安装（powertrain 用 Profile 1），尾部跟在负载之后、CRC 之内。
 
 传输是两个回调：写回调发一帧，读回调由 `Bridge_MainFunction` 轮询；中断驱动的传输直接调用 `Bridge_Receive`。`ports/host/Bridge_Udp.c` 是开发主机上的参考传输：两端各绑一个 UDP 端口、向对端端口发数据报，是 powertrain 的 SoC 端在同一台主机上联调时的默认传输。路由表是 casting 生成的静态表（`Bridge_RoutesConfig`），每一项是通道号和方向。
+
+## 确定性调度（Os）
+
+`Os` 是本仓里时间触发的那部分操作系统：一个由系统定时器中断推进的计数器，若干调度表，表里的到期点按时钟节拍激活任务，以及任务上下文里的主函数。运行时不做任何裁决——哪个任务在第几个节拍被激活由配置（casting 生成）的调度表写死，模块只执行、计数和报告。这与 powertrain 的 `Sched`（SoC 端按绝对时间执行的静态调度表）是同一个思路在 MCU 端的落地，也是 AUTOSAR OS 调度表（SWS OS 的 Schedule Tables）的子集。
+
+三个概念：
+
+- **计数器**：`Os_IncrementCounter` 由系统定时器的中断调用，每调一次加一。它是全局唯一的时间轴，任务的 WCET 和迟到都以它的节拍计量。
+- **调度表**：一张表有长度（节拍数）和按节拍升序排列的到期点，每个到期点写明节拍和要激活的任务。表走到长度就回到节拍零重新开始；若用 `Os_NextScheduleTable` 指定了下一张表，则在那一刻切换。`Os_StartScheduleTableSync` 让表在计数器到达一个绝对节拍时才开始，项目用同步时间基（之后的 StbM/EthTSyn）算出这个节拍，整车各节点的表就对齐了。
+- **任务与主函数**：任务是配置里的普通函数；激活只是记一次待执行（每任务有上限，超出即丢失并计数），`Os_MainFunction` 在任务上下文里按优先级从高到低执行待执行的任务，同一任务先到先执行。每次执行用计数器量出占用节拍，超过任务的 WCET 计一次超时；激活到开始执行之间的延迟超过配置的限值计一次迟到。三种违规（超时、迟到、丢失）都交给配置里的一个回调，项目把它映射到 Dem 或 FiM。
+
+模块不管栈、锁和中断本身（Osal 移植层的事），也不做时间同步（StbM/EthTSyn 另立模块）。
 
 ## 配置工具
 
