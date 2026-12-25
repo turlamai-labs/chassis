@@ -173,6 +173,18 @@ Std_ReturnType PduR_SecOCTransmit(PduIdType SecOCTxPduId, const PduInfoType * Pd
  */
 void PduR_SecOCIfRxIndication(PduIdType SecOCRxPduId, const PduInfoType * PduInfoPtr);
 
+/**
+ * @brief Hand an I-PDU the signal layer wants to send to the configured destination.
+ * @param[in] ComTxPduId Identifier of the I-PDU (ComIPduRefId of the Com table).
+ * @param[in] PduInfoPtr The I-PDU. Must not be NULL_PTR.
+ * @return Result of the destination module, or E_NOT_OK after a development error.
+ * @reentrant Not reentrant: reads the shared routing table.
+ * @isr Callable from interrupt context.
+ * @serviceId 0x11
+ * @srs SRS_PduR_00007
+ */
+Std_ReturnType PduR_ComTransmit(PduIdType ComTxPduId, const PduInfoType * PduInfoPtr);
+
 /* Services of the diagnostic manager the router calls; Dcm.h describes them in full. */
 void Dcm_TpRxIndication(PduIdType DcmRxPduId, Std_ReturnType Result);
 void Dcm_TxConfirmation(PduIdType DcmTxPduId, Std_ReturnType Result);

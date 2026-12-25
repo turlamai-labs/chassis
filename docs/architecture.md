@@ -52,6 +52,20 @@ docs/          规范、架构、需求、路线
 | LIN | Lin（主节点为主） | LinIf | LinTp（ISO 17987-7） | Dcm 经 LinTp | 调度表由配置生成 |
 | Ethernet | Eth（MAC、MDIO、交换机） | EthIf | TcpIp（接 lwIP）、SoAd | Dcm 经 DoIP（ISO 13400） | gPTP 时间同步 |
 
+## 信号层（Com）
+
+`Com`（`src/bus/Com/Com.c`，按 AUTOSAR SWS Com）是应用信号与 I-PDU 之间的层：每个信号在模块 RAM 里有一个值，应用用 `Com_SendSignal`/`Com_ReceiveSignal` 读写；模块把一个 I-PDU 的发送信号按位打包进镜像、把收到的镜像解包成接收信号，I-PDU 经 `PduR_ComTransmit` 交给路由表指定的目标（`CanIf`、`CanTp` 或 `SecOC`），接收经 `Com_RxIndication`，确认经 `Com_TxConfirmation`（路由目标 `PDUR_DEST_COM`）。
+
+- **打包规则与 DBC 一致**：小端信号的起始位是最低位（LSB 编号），位序向上数；大端信号的起始位是最高位（MSB 编号），字节内向下数，越过字节的最低位后跳到下一字节的最高位（锯齿编号）。类型有 BOOLEAN、UINT8..32、SINT8..32、FLOAT32、FLOAT64；带符号类型的位宽短于类型宽度时，接收侧按最高位做符号扩展；浮点信号的位宽必须等于类型宽度。`Com_Init` 逐条检查配置：I-PDU 的长度、组号和周期，每个信号是否完整落在它的 I-PDU 内，更新位是否在 I-PDU 内。
+- **更新位**：每个信号可选一个更新位。发送侧自上一次发送后值被写过就置位，随发送清除；接收侧只在更新位为 1 时才采纳该信号。
+- **传输属性**：TRIGGERED、TRIGGERED_WITHOUT_REPETITION、TRIGGERED_ON_CHANGE、PENDING、NONE。只有 I-PDU 所属的组已启动且发送模式是 DIRECT 或 MIXED 时，触发属性才启动一次直接发送；否则值只是更新，随下一次发送带出。`Com_SendSignal` 在组未启动时照常更新值。
+- **发送模式**：NONE、PERIODIC、DIRECT、MIXED；每个 I-PDU 配置周期、重复次数、重复周期和最小延迟。`Com_IpduGroupStart(vector, Initialize)` 启动一组：Initialize 为 TRUE 时周期 I-PDU 立即发第一帧，FALSE 时在一个周期后发；`Com_IpduGroupStop` 停止一组，停止后不再发送，`Com_TriggerIPduTransmit` 返回 `COM_SERVICE_NOT_AVAILABLE`。路由拒绝（下层返回 `E_NOT_OK`）时发送请求保留，下一节拍重试，失败计数加一。
+- **接收超时监控**：信号可配置超时节拍数，从第一次收到该信号开始计时，`Com_MainFunctionRx` 每节拍减一，到零调用 `Com_SignalTimeoutNotification`；配置了失效值则把值置为失效值并调用 `Com_InvalidationNotification`。再次收到该信号后重新计时。每个接收 I-PDU 可配置一个指示回调。
+- **触发发送的拷贝**：`Com_TriggerTransmit` 把当前镜像拷进传输层给的缓冲区，供 CanTp/SecOC 这类由下层触发发送的路径使用。
+- **配置**：`Com_Cfg.h` 是预处理器上限（I-PDU、信号、组数、最长 I-PDU），`Com_ConfigType` 由 casting 生成。`test/config/Com_Cfg.*` 是手写样板，casting 的 Com 表（由 DBC 生成）另立 issue。
+
+主机测试 `test/test_com.c`（13 个用例）在主测试程序里，用测试自定义的 CanIf/PduR 表驱动真实的 `CanIf`、`PduR` 和主机 CAN 驱动。
+
 ## 以太网（Eth、EthIf、TcpIp、SoAd、DoIP）
 
 驱动层是 `Eth`（`include/Eth.h`，按 AUTOSAR SWS Eth Driver）：控制器模式、链路速率与双工、MII 寄存器访问、物理地址过滤，以及按缓冲区交接的发送：上层用 `Eth_ProvideTxBuffer` 取一个发送缓冲区、填好完整帧（目的地址、源地址、EtherType、负载，不含 FCS）后交给 `Eth_Transmit`，缓冲区在驱动用 `EthIf_TxConfirmation` 确认前属于驱动。接收采用推送模型：驱动在 `EthIf_RxIndication` 里把帧交给接口层，帧在调用返回前属于驱动，接口层及其用户需要保留的内容必须拷贝；栈不提供 `Eth_Receive`。`ports/host/Eth_Host.c` 是主机参考驱动：两个控制器接在同一根线上，`Eth_Host_SetPeer` 指定谁收谁的帧，`Eth_Host_Process` 完成上线、接收指示和发送确认。
@@ -89,7 +103,7 @@ docs/          规范、架构、需求、路线
 
 ## 报文安全（SecOC）
 
-`SecOC`（`src/security/SecOC/SecOC.c`）保护接口型 PDU（CAN、LIN 的单帧），位置在 `PduR` 的路由上：上层用 `SecOC_IfTransmit` 交出认证 PDU，服务加上认证信息后经 `PduR_SecOCTransmit` 交给 `CanIf`；接收方向 `PduR_CanIfRxIndication` 把受保护 PDU 交给 `SecOC_RxIndication`，校验在 `SecOC_MainFunction` 里做，通过的认证 PDU 经 `PduR_SecOCIfRxIndication` 交给路由表指定的模块（当前是网关转发到另一条总线；`Com` 实现后增加 `Com_RxIndication`）。
+`SecOC`（`src/security/SecOC/SecOC.c`）保护接口型 PDU（CAN、LIN 的单帧），位置在 `PduR` 的路由上：上层用 `SecOC_IfTransmit` 交出认证 PDU，服务加上认证信息后经 `PduR_SecOCTransmit` 交给 `CanIf`；接收方向 `PduR_CanIfRxIndication` 把受保护 PDU 交给 `SecOC_RxIndication`，校验在 `SecOC_MainFunction` 里做，通过的认证 PDU 经 `PduR_SecOCIfRxIndication` 交给路由表指定的模块（网关转发到另一条总线，或经 `Com_RxIndication` 交给信号层）。
 
 受保护 PDU 的格式是固定的：认证 PDU、新鲜值的低 `SecOCFreshnessValueLength` 字节、AES-CMAC 的前 `SecOCAuthInfoLength` 字节。MAC 的输入是数据标识（2 字节，大端）、完整新鲜值（4 字节，大端）和认证 PDU，密钥来自 `Crypto` 的密钥槽。认证 PDU 里的数据标识不传，收发双方由配置各持一份，这样改动报文目的地的攻击者过不了 MAC。
 
