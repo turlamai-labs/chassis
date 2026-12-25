@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-kit-id="chassis">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chassis — 开源车规基础软件栈（C99）</title>
+    <meta name="description" content="Chassis 是开源的车规 Classic Platform 基础软件栈：CAN、LIN、以太网通信，UDS 与 DoIP 诊断，NvM 存储和安全刷写的引导加载程序，按 AUTOSAR 分层与命名，可逐个模块替换商业栈。">
+    <link rel="canonical" href="https://chassis.jrtx.site/">
+    <meta name="theme-color" content="#D97757">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Chassis">
+    <meta property="og:title" content="Chassis — 开源车规基础软件栈">
+    <meta property="og:description" content="按 AUTOSAR 分层与命名的开源车规基础软件栈，C99 实现，Apache-2.0。">
+    <meta property="og:url" content="https://chassis.jrtx.site/">
+    <meta name="twitter:card" content="summary">
+
+    <!-- Theme pre-paint: apply before the stylesheet paints, no flash. -->
+    <script>
+        (function () {
+            var t;
+            try { t = localStorage.getItem('chassis-theme'); } catch (e) { }
+            if (t !== 'dark' && t !== 'light') {
+                t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+            }
+            document.documentElement.dataset.theme = t;
+        })();
+    </script>
+
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23D97757'/%3E%3Cpath d='M6 12h12M9 8v8M15 8v8' stroke='%23fff' stroke-width='1.6' fill='none'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="family.css">
+    <link rel="stylesheet" href="site.css">
+    <link rel="preload" href="fonts/newsreader-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+    <script src="family.js" defer></script>
+</head>
+
+<body>
+    <header class="kit-nav">
+        <div class="kit-container kit-nav-inner">
+            <a class="kit-brand" href="/">
+                <svg class="kit-brand-mark" viewBox="0 0 24 24" fill="var(--kit-accent)"><rect width="24" height="24" rx="6" /></svg>
+                <span data-i18n="nav.brand">Chassis</span>
+            </a>
+            <nav class="kit-nav-links">
+                <a href="#modules" data-i18n="nav.modules">模块</a>
+                <a href="#flow" data-i18n="nav.flow">从配置到运行</a>
+                <a href="#status" data-i18n="nav.status">当前状态</a>
+                <a href="#start" data-i18n="nav.start">开始使用</a>
+                <a href="https://github.com/turlamai-labs/chassis" data-i18n="nav.github">GitHub</a>
+            </nav>
+            <div class="kit-nav-actions">
+                <div class="kit-lang">
+                    <button class="kit-lang-btn" type="button" aria-haspopup="true" aria-expanded="false">
+                        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="6.2" /><path d="M1.8 8h12.4M8 1.8c-4.6 4-4.6 8.4 0 12.4 4.6-4 4.6-8.4 0-12.4z" /></svg>
+                        <span class="kit-lang-current">简体中文</span>
+                    </button>
+                    <ul class="kit-lang-menu">
+                        <li><button type="button" data-kit-lang="zh">简体中文</button></li>
+                        <li><button type="button" data-kit-lang="en">English</button></li>
+                    </ul>
+                </div>
+                <button class="kit-icon-btn kit-theme-toggle" type="button" aria-pressed="false" aria-label="Theme">
+                    <svg class="kit-icon-sun" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="10" r="4" /><path d="M10 1.5v2M10 16.5v2M1.5 10h2M16.5 10h2M4 4l1.4 1.4M14.6 14.6L16 16M16 4l-1.4 1.4M5.4 14.6L4 16" /></svg>
+                    <svg class="kit-icon-moon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M16.5 12.2A7 7 0 0 1 7.8 3.5a7 7 0 1 0 8.7 8.7z" /></svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <!-- Hero: a source library, so the primary action opens the repository. -->
+        <section class="kit-hero">
+            <div class="kit-container">
+                <span class="kit-eyebrow" data-i18n="hero.eyebrow">开源车规基础软件栈 · C99 · Apache-2.0</span>
+                <h1><span data-i18n="hero.h1a">能读、能改、能逐个模块替换的</span> <span class="kit-accent-word" data-i18n="hero.h1b">车规基础软件栈。</span></h1>
+                <p class="kit-lead" data-i18n="hero.lead">Chassis 按 AUTOSAR Classic Platform 的分层、接口和命名实现 CAN、LIN、以太网通信，UDS 与 DoIP 诊断，NvM 存储和安全刷写的引导加载程序。代码写成给人读的样子，不依赖任何 AUTOSAR 工具链，可以从一个模块开始替换商业栈。</p>
+                <div class="kit-btn-row">
+                    <a class="kit-btn kit-btn--primary" href="https://github.com/turlamai-labs/chassis">
+                        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 4.5L2.5 10 7 15.5M13 4.5l4.5 5.5-4.5 5.5" /></svg>
+                        <span data-i18n="hero.cta-primary">在 GitHub 查看源码</span>
+                    </a>
+                    <a class="kit-btn kit-btn--secondary" href="#start" data-i18n="hero.cta-secondary">三步构建并运行测试</a>
+                </div>
+                <p class="kit-hero-meta"><span class="kit-badge" data-i18n="hero.badge">阶段 1 · 主机测试全部通过 · 尚未达到量产要求</span></p>
+            </div>
+        </section>
+
+        <!-- Story with the real build and test commands as evidence. -->
+        <section class="kit-section kit-section--tight" aria-labelledby="story-title">
+            <div class="kit-container kit-story">
+                <div>
+                    <h2 class="kit-h2" id="story-title" data-i18n="story.title">十分钟内，在你的电脑上编译并跑完全部主机测试。</h2>
+                    <p class="kit-lead" data-i18n="story.lead">只需要 CMake 和一个 C99 编译器。三套测试程序在主机参考驱动上覆盖通信、诊断、存储、信息安全与引导加载程序，不依赖任何硬件。</p>
+                    <dl class="kit-facts">
+                        <dt data-i18n="story.fact.compiler">编译器</dt>
+                        <dd data-i18n="story.fact.compiler.v">gcc · clang · MSVC</dd>
+                        <dt data-i18n="story.fact.standard">标准</dt>
+                        <dd>C99</dd>
+                        <dt data-i18n="story.fact.license">许可</dt>
+                        <dd>Apache-2.0</dd>
+                        <dt data-i18n="story.fact.config">配置</dt>
+                        <dd data-i18n="story.fact.config.v">由 casting 从一份文本配置生成</dd>
+                    </dl>
+                </div>
+                <figure class="kit-showcase">
+                    <div class="kit-showcase-media kit-term" data-i18n-keep>
+                        <pre><code>git clone https://github.com/turlamai-labs/chassis.git
+cd chassis
+cmake -S . -B build
+cmake --build build
+ctest --test-dir build --output-on-failure</code></pre>
+                    </div>
+                    <figcaption data-i18n="story.caption">构建并运行主机测试的命令。</figcaption>
+                </figure>
+            </div>
+        </section>
+
+        <!-- Modules -->
+        <section class="kit-section" id="modules">
+            <div class="kit-container">
+                <span class="kit-kicker" data-i18n="modules.kicker">模块</span>
+                <h2 class="kit-h2" data-i18n="modules.title">从总线到刷写，一层一层替换。</h2>
+                <p class="kit-lead" data-i18n="modules.lead">每一层只依赖下一层，同层的模块通过 PduR 通信，上层永远不知道驱动跑在哪颗芯片上。芯片相关的驱动和操作系统移植放在使用它的项目里。</p>
+                <div class="kit-grid kit-grid--2" style="margin-top: 44px;">
+                    <div class="kit-card">
+                        <span class="kit-card-icon"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 7h16M2 13h16M5 7v6M15 7v6" /></svg></span>
+                        <h3 data-i18n="modules.m1.title">通信</h3>
+                        <p data-i18n="modules.m1.body">Can 驱动接口、CanIf、CanTp（ISO 15765-2）、Com 信号层、CanNm 网络管理；Eth 驱动接口、EthIf（VLAN）、TcpIp、SoAd、DoIP（ISO 13400-2）服务端与 gPTP 时间同步；以及连接同一 ECU 内 SoC 的 Bridge 链路。</p>
+                    </div>
+                    <div class="kit-card">
+                        <span class="kit-card-icon"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="14" height="14" rx="3" /><path d="M7 12l2.5-2.5L7 7M11 13h3" /></svg></span>
+                        <h3 data-i18n="modules.m2.title">诊断与存储</h3>
+                        <p data-i18n="modules.m2.body">Dcm 服务端（会话、安全访问、读写数据、例程、通信控制与 0x29 证书认证）、Dem 故障管理、Fls、Fee、NvM，以及 WdgM 看门狗管理和 FiM 功能抑制。</p>
+                    </div>
+                    <div class="kit-card">
+                        <span class="kit-card-icon"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 3l7 3.5v4c0 4-3 6.2-7 7-4-.8-7-3-7-7v-4L10 3z" /></svg></span>
+                        <h3 data-i18n="modules.m3.title">信息安全</h3>
+                        <p data-i18n="modules.m3.body">Crypto 服务接口与密钥槽、SecOC 报文保护、SecCert 紧凑证书、IdsM 入侵检测，以及带签名镜像的安全启动和按块校验的安全刷写。</p>
+                    </div>
+                    <div class="kit-card">
+                        <span class="kit-card-icon"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="10" r="7" /><path d="M10 6v4l3 2" /></svg></span>
+                        <h3 data-i18n="modules.m4.title">调度与时间</h3>
+                        <p data-i18n="modules.m4.body">Os 调度表（计数器、到期点、任务激活与时序监控）、StbM 同步时间基、Det 开发错误追踪、Crc 和基础类型。</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- From configuration to running code -->
+        <section class="kit-section kit-section--alt" id="flow">
+            <div class="kit-container">
+                <span class="kit-kicker" data-i18n="flow.kicker">从配置到运行</span>
+                <h2 class="kit-h2" data-i18n="flow.title">一份文本配置，生成读得懂的 C 文件。</h2>
+                <p class="kit-lead" data-i18n="flow.lead">配套工具 casting 读取 ECU 配置，按每个模块的参数模式校验，生成每个模块编译时使用的配置文件。生成结果按手写代码的标准排版，可以放进代码审查；CI 会重新生成并逐个比对，保证工具和栈始终一致。</p>
+                <div class="kit-steps" style="margin-top: 44px;">
+                    <div class="kit-step">
+                        <h3 data-i18n="flow.s1.title">1. 写配置</h3>
+                        <p data-i18n="flow.s1.body">在一份配置里描述控制器、PDU 路由、诊断服务和事件。参数越界或引用不存在时，工具在生成前就报错。</p>
+                    </div>
+                    <div class="kit-step">
+                        <h3 data-i18n="flow.s2.title">2. 生成</h3>
+                        <p data-i18n="flow.s2.body">casting 生成各模块的配置头文件和源文件，命名和结构与 AUTOSAR 的配置结构对应。</p>
+                    </div>
+                    <div class="kit-step">
+                        <h3 data-i18n="flow.s3.title">3. 编译并测试</h3>
+                        <p data-i18n="flow.s3.body">栈直接编译这些文件。主机测试使用同一套流程生成的配置，在你的项目里也可以照此重跑。</p>
+                    </div>
+                </div>
+                <p class="kit-text-3" style="margin-top: 28px;"><a href="https://github.com/turlamai-labs/casting" data-i18n="flow.link">了解配套的配置工具 casting →</a></p>
+            </div>
+        </section>
+
+        <!-- Status: honest about maturity -->
+        <section class="kit-section" id="status">
+            <div class="kit-container">
+                <span class="kit-kicker" data-i18n="status.kicker">当前状态</span>
+                <h2 class="kit-h2" data-i18n="status.title">能跑通链路，还没到量产。</h2>
+                <p class="kit-lead" data-i18n="status.lead">已实现的模块都带主机单元测试，并在 gcc、clang 和 MSVC 下编译通过。尚未完成的部分在路线里逐项列出，欢迎按你的硬件和项目补齐。</p>
+                <div class="kit-grid kit-grid--3" style="margin-top: 44px;">
+                    <div class="kit-card">
+                        <h3 data-i18n="status.s1.title">已完成</h3>
+                        <p data-i18n="status.s1.body">CAN 与以太网通信、诊断、存储、信息安全、安全启动与刷写、调度与时间同步，均通过主机测试。</p>
+                    </div>
+                    <div class="kit-card">
+                        <h3 data-i18n="status.s2.title">进行中</h3>
+                        <p data-i18n="status.s2.body">以太网网络管理、更多配置表的自动生成、按 TC8 用例组织的测试，以及芯片和操作系统的移植。</p>
+                    </div>
+                    <div class="kit-card">
+                        <h3 data-i18n="status.s3.title">量产之前</h3>
+                        <p data-i18n="status.s3.body">MISRA 零偏离、静态分析、覆盖率、需求到测试的追溯、安全手册，以及项目级的功能安全分析。</p>
+                    </div>
+                </div>
+                <p class="kit-text-3" style="margin-top: 28px;"><a href="https://github.com/turlamai-labs/chassis/blob/main/docs/roadmap.md" data-i18n="status.link">查看完整路线 →</a></p>
+            </div>
+        </section>
+
+        <!-- Getting started -->
+        <section class="kit-section kit-section--alt" id="start">
+            <div class="kit-container">
+                <span class="kit-kicker" data-i18n="start.kicker">开始使用</span>
+                <h2 class="kit-h2" data-i18n="start.title">三步上手。</h2>
+                <div class="kit-steps" style="margin-top: 44px;">
+                    <div class="kit-step">
+                        <h3 data-i18n="start.s1.title">克隆并构建</h3>
+                        <p data-i18n="start.s1.body">需要 CMake 3.20 或更高版本和一个 C99 编译器。克隆仓库后用 CMake 构建并运行 ctest。</p>
+                    </div>
+                    <div class="kit-step">
+                        <h3 data-i18n="start.s2.title">读架构与配置</h3>
+                        <p data-i18n="start.s2.body">从 docs/architecture.md 了解分层和依赖方向，再看 test/config/chassis-test.rkt 这份测试配置，它是项目配置的起点。</p>
+                    </div>
+                    <div class="kit-step">
+                        <h3 data-i18n="start.s3.title">接到你的芯片</h3>
+                        <p data-i18n="start.s3.body">实现 Can、Eth、Fls 驱动接口和操作系统移植，替换主机参考驱动，然后逐个模块替换现有栈并做回归。</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="kit-footer">
+        <div class="kit-container">
+            <div class="kit-footer-grid">
+                <div>
+                    <a class="kit-brand" href="/">
+                        <svg class="kit-brand-mark" viewBox="0 0 24 24" fill="var(--kit-accent)"><rect width="24" height="24" rx="6" /></svg>
+                        <span data-i18n="nav.brand">Chassis</span>
+                    </a>
+                    <p class="kit-footer-tagline" data-i18n="footer.tagline">开源车规基础软件栈，逐个模块替换商业 AUTOSAR 栈。</p>
+                </div>
+                <div>
+                    <h4 data-i18n="footer.product">产品</h4>
+                    <ul>
+                        <li><a href="#modules" data-i18n="nav.modules">模块</a></li>
+                        <li><a href="#status" data-i18n="nav.status">当前状态</a></li>
+                        <li><a href="https://github.com/turlamai-labs/chassis/blob/main/docs/roadmap.md" data-i18n="footer.roadmap">路线</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 data-i18n="footer.family">家族</h4>
+                    <ul>
+                        <li><a href="https://jrtx.site/" data-i18n="footer.portal">全部产品</a></li>
+                        <li><a href="https://github.com/turlamai-labs/casting">casting</a></li>
+                        <li><a href="https://github.com/turlamai-labs/powertrain">powertrain</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 data-i18n="footer.legal">条款</h4>
+                    <ul>
+                        <li><a href="https://github.com/turlamai-labs/chassis/blob/main/LICENSE" data-i18n="footer.license">许可协议</a></li>
+                        <li><a href="https://github.com/turlamai-labs/chassis" data-i18n="nav.github">GitHub</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="kit-footer-bottom">
+                <span data-i18n="footer.copyright">© 2026 TurLamAI · 图兰智</span>
+                <span class="kit-mono">site-kit v1.2.0</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Dictionaries: zh canonical, en complete. -->
+    <script type="application/json" id="kit-i18n">{
+  "zh": {
+    "nav.brand": "Chassis",
+    "nav.modules": "模块",
+    "nav.flow": "从配置到运行",
+    "nav.status": "当前状态",
+    "nav.start": "开始使用",
+    "nav.github": "GitHub",
+    "hero.eyebrow": "开源车规基础软件栈 · C99 · Apache-2.0",
+    "hero.h1a": "能读、能改、能逐个模块替换的",
+    "hero.h1b": "车规基础软件栈。",
+    "hero.lead": "Chassis 按 AUTOSAR Classic Platform 的分层、接口和命名实现 CAN、LIN、以太网通信，UDS 与 DoIP 诊断，NvM 存储和安全刷写的引导加载程序。代码写成给人读的样子，不依赖任何 AUTOSAR 工具链，可以从一个模块开始替换商业栈。",
+    "hero.cta-primary": "在 GitHub 查看源码",
+    "hero.cta-secondary": "三步构建并运行测试",
+    "hero.badge": "阶段 1 · 主机测试全部通过 · 尚未达到量产要求",
+    "story.title": "十分钟内，在你的电脑上编译并跑完全部主机测试。",
+    "story.lead": "只需要 CMake 和一个 C99 编译器。三套测试程序在主机参考驱动上覆盖通信、诊断、存储、信息安全与引导加载程序，不依赖任何硬件。",
+    "story.caption": "构建并运行主机测试的命令。",
+    "story.fact.compiler": "编译器",
+    "story.fact.compiler.v": "gcc · clang · MSVC",
+    "story.fact.standard": "标准",
+    "story.fact.license": "许可",
+    "story.fact.config": "配置",
+    "story.fact.config.v": "由 casting 从一份文本配置生成",
+    "modules.kicker": "模块",
+    "modules.title": "从总线到刷写，一层一层替换。",
+    "modules.lead": "每一层只依赖下一层，同层的模块通过 PduR 通信，上层永远不知道驱动跑在哪颗芯片上。芯片相关的驱动和操作系统移植放在使用它的项目里。",
+    "modules.m1.title": "通信",
+    "modules.m1.body": "Can 驱动接口、CanIf、CanTp（ISO 15765-2）、Com 信号层、CanNm 网络管理；Eth 驱动接口、EthIf（VLAN）、TcpIp、SoAd、DoIP（ISO 13400-2）服务端与 gPTP 时间同步；以及连接同一 ECU 内 SoC 的 Bridge 链路。",
+    "modules.m2.title": "诊断与存储",
+    "modules.m2.body": "Dcm 服务端（会话、安全访问、读写数据、例程、通信控制与 0x29 证书认证）、Dem 故障管理、Fls、Fee、NvM，以及 WdgM 看门狗管理和 FiM 功能抑制。",
+    "modules.m3.title": "信息安全",
+    "modules.m3.body": "Crypto 服务接口与密钥槽、SecOC 报文保护、SecCert 紧凑证书、IdsM 入侵检测，以及带签名镜像的安全启动和按块校验的安全刷写。",
+    "modules.m4.title": "调度与时间",
+    "modules.m4.body": "Os 调度表（计数器、到期点、任务激活与时序监控）、StbM 同步时间基、Det 开发错误追踪、Crc 和基础类型。",
+    "flow.kicker": "从配置到运行",
+    "flow.title": "一份文本配置，生成读得懂的 C 文件。",
+    "flow.lead": "配套工具 casting 读取 ECU 配置，按每个模块的参数模式校验，生成每个模块编译时使用的配置文件。生成结果按手写代码的标准排版，可以放进代码审查；CI 会重新生成并逐个比对，保证工具和栈始终一致。",
+    "flow.s1.title": "1. 写配置",
+    "flow.s1.body": "在一份配置里描述控制器、PDU 路由、诊断服务和事件。参数越界或引用不存在时，工具在生成前就报错。",
+    "flow.s2.title": "2. 生成",
+    "flow.s2.body": "casting 生成各模块的配置头文件和源文件，命名和结构与 AUTOSAR 的配置结构对应。",
+    "flow.s3.title": "3. 编译并测试",
+    "flow.s3.body": "栈直接编译这些文件。主机测试使用同一套流程生成的配置，在你的项目里也可以照此重跑。",
+    "flow.link": "了解配套的配置工具 casting →",
+    "status.kicker": "当前状态",
+    "status.title": "能跑通链路，还没到量产。",
+    "status.lead": "已实现的模块都带主机单元测试，并在 gcc、clang 和 MSVC 下编译通过。尚未完成的部分在路线里逐项列出，欢迎按你的硬件和项目补齐。",
+    "status.s1.title": "已完成",
+    "status.s1.body": "CAN 与以太网通信、诊断、存储、信息安全、安全启动与刷写、调度与时间同步，均通过主机测试。",
+    "status.s2.title": "进行中",
+    "status.s2.body": "以太网网络管理、更多配置表的自动生成、按 TC8 用例组织的测试，以及芯片和操作系统的移植。",
+    "status.s3.title": "量产之前",
+    "status.s3.body": "MISRA 零偏离、静态分析、覆盖率、需求到测试的追溯、安全手册，以及项目级的功能安全分析。",
+    "status.link": "查看完整路线 →",
+    "start.kicker": "开始使用",
+    "start.title": "三步上手。",
+    "start.s1.title": "克隆并构建",
+    "start.s1.body": "需要 CMake 3.20 或更高版本和一个 C99 编译器。克隆仓库后用 CMake 构建并运行 ctest。",
+    "start.s2.title": "读架构与配置",
+    "start.s2.body": "从 docs/architecture.md 了解分层和依赖方向，再看 test/config/chassis-test.rkt 这份测试配置，它是项目配置的起点。",
+    "start.s3.title": "接到你的芯片",
+    "start.s3.body": "实现 Can、Eth、Fls 驱动接口和操作系统移植，替换主机参考驱动，然后逐个模块替换现有栈并做回归。",
+    "footer.tagline": "开源车规基础软件栈，逐个模块替换商业 AUTOSAR 栈。",
+    "footer.product": "产品",
+    "footer.family": "家族",
+    "footer.legal": "条款",
+    "footer.roadmap": "路线",
+    "footer.portal": "全部产品",
+    "footer.license": "许可协议",
+    "footer.copyright": "© 2026 TurLamAI · 图兰智"
+  },
+  "en": {
+    "nav.brand": "Chassis",
+    "nav.modules": "Modules",
+    "nav.flow": "From config to code",
+    "nav.status": "Status",
+    "nav.start": "Get started",
+    "nav.github": "GitHub",
+    "hero.eyebrow": "Open source automotive base software stack · C99 · Apache-2.0",
+    "hero.h1a": "An automotive base software stack you can read, change and",
+    "hero.h1b": "replace module by module.",
+    "hero.lead": "Chassis implements CAN, LIN and Ethernet communication, UDS and DoIP diagnostics, NvM storage and a flash bootloader with the layers, interfaces and names of the AUTOSAR Classic Platform. The code is written to be read, depends on no AUTOSAR tool chain, and lets you start replacing a commercial stack with a single module.",
+    "hero.cta-primary": "Read the source on GitHub",
+    "hero.cta-secondary": "Build and test in three steps",
+    "hero.badge": "Stage 1 · all host tests pass · not production ready yet",
+    "story.title": "Build the stack and run every host test on your machine within minutes.",
+    "story.lead": "You need CMake and a C99 compiler. Three test programs cover communication, diagnostics, storage, cybersecurity and the bootloader on the host reference drivers, with no hardware involved.",
+    "story.caption": "The commands that build the stack and run the host tests.",
+    "story.fact.compiler": "Compilers",
+    "story.fact.compiler.v": "gcc · clang · MSVC",
+    "story.fact.standard": "Standard",
+    "story.fact.license": "Licence",
+    "story.fact.config": "Configuration",
+    "story.fact.config.v": "generated by casting from one text file",
+    "modules.kicker": "Modules",
+    "modules.title": "From the bus to flashing, replace one layer at a time.",
+    "modules.lead": "Each layer depends only on the layer below, modules of the same layer talk through PduR, and the upper layers never know which chip the drivers run on. Chip-specific drivers and OS ports live in the project that uses the chip.",
+    "modules.m1.title": "Communication",
+    "modules.m1.body": "Can driver interface, CanIf, CanTp (ISO 15765-2), the Com signal layer and CanNm network management; the Eth driver interface, EthIf (VLAN), TcpIp, SoAd, a DoIP (ISO 13400-2) server and gPTP time synchronization; and the Bridge link to the SoC of the same ECU.",
+    "modules.m2.title": "Diagnostics and storage",
+    "modules.m2.body": "The Dcm server (sessions, security access, data read and write, routines, communication control and 0x29 certificate authentication), Dem fault management, Fls, Fee and NvM, plus WdgM watchdog management and FiM function inhibition.",
+    "modules.m3.title": "Cybersecurity",
+    "modules.m3.body": "The Crypto service interface with key slots, SecOC message protection, SecCert compact certificates, the IdsM intrusion detection manager, secure boot with signed images and a secure download verified block by block.",
+    "modules.m4.title": "Scheduling and time",
+    "modules.m4.body": "Os schedule tables (counters, expiry points, task activation and timing supervision), StbM synchronized time bases, Det development error tracking, Crc and the base types.",
+    "flow.kicker": "From config to code",
+    "flow.title": "One text configuration, C files you can read.",
+    "flow.lead": "The companion tool casting reads the ECU configuration, validates it against the parameter schema of every module and generates the configuration files each module compiles against. The output is laid out like hand-written code and survives a code review; CI regenerates it and compares every file, so the tool and the stack never drift apart.",
+    "flow.s1.title": "1. Describe the ECU",
+    "flow.s1.body": "Describe controllers, PDU routes, diagnostic services and events in one file. Out-of-range parameters and dangling references are reported before anything is generated.",
+    "flow.s2.title": "2. Generate",
+    "flow.s2.body": "casting writes the configuration header and source of every module, with the names and structure of the AUTOSAR configuration.",
+    "flow.s3.title": "3. Compile and test",
+    "flow.s3.body": "The stack compiles these files directly. The host tests use configuration produced by the same flow, so your project can rerun it the same way.",
+    "flow.link": "Learn about casting, the companion configuration tool →",
+    "status.kicker": "Status",
+    "status.title": "The chain runs end to end; production readiness is still ahead.",
+    "status.lead": "Every implemented module ships with host unit tests and builds with gcc, clang and MSVC. What is missing is listed item by item in the roadmap; contributions for your hardware and projects are welcome.",
+    "status.s1.title": "Done",
+    "status.s1.body": "CAN and Ethernet communication, diagnostics, storage, cybersecurity, secure boot and flashing, scheduling and time synchronization, all passing their host tests.",
+    "status.s2.title": "In progress",
+    "status.s2.body": "Ethernet network management, more generated configuration tables, tests organized by the TC8 use cases, and the chip and OS ports.",
+    "status.s3.title": "Before production",
+    "status.s3.body": "Zero MISRA deviations, static analysis, coverage, requirement-to-test traceability, the safety manual and the functional safety analysis of the project.",
+    "status.link": "See the full roadmap →",
+    "start.kicker": "Get started",
+    "start.title": "Up and running in three steps.",
+    "start.s1.title": "Clone and build",
+    "start.s1.body": "You need CMake 3.20 or later and a C99 compiler. Clone the repository, build it with CMake and run ctest.",
+    "start.s2.title": "Read the architecture and the configuration",
+    "start.s2.body": "Start with docs/architecture.md for the layers and the dependency direction, then with test/config/chassis-test.rkt, the configuration the tests are built from and a template for your project.",
+    "start.s3.title": "Connect your chip",
+    "start.s3.body": "Implement the Can, Eth and Fls driver interfaces and the OS port in place of the host reference drivers, then replace your current stack module by module and run a regression after each one.",
+    "footer.tagline": "The open source automotive base software stack that replaces a commercial AUTOSAR stack module by module.",
+    "footer.product": "Product",
+    "footer.family": "Family",
+    "footer.legal": "Legal",
+    "footer.roadmap": "Roadmap",
+    "footer.portal": "All products",
+    "footer.license": "Licence",
+    "footer.copyright": "© 2026 TurLamAI"
+  }
+}</script>
+</body>
+
+</html>
