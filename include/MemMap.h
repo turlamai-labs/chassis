@@ -112,3 +112,15 @@
 #ifdef PDUR_STOP_SEC_CODE
 #undef PDUR_STOP_SEC_CODE
 #endif
+
+/* Diagnostic manager (Dcm) */
+
+/* Executable code */
+#ifdef DCM_START_SEC_CODE
+#undef DCM_START_SEC_CODE
+#endif
+
+#ifdef DCM_STOP_SEC_CODE
+#undef DCM_STOP_SEC_CODE
+#endif
+

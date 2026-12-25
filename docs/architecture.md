@@ -56,12 +56,12 @@ docs/          规范、架构、需求、路线
 `Dcm` 按 ISO 14229 实现 ECU 侧的 UDS 服务，分三层，各占一个源文件，上层只向下层调用：
 
 - `Dcm_Dsl`（`src/core/Dcm/Dcm_Dsl.c`）：诊断会话层。会话状态（默认、编程、扩展）、安全等级、P2/P2* 定时、协议行（哪个接收 PDU 配哪个发送 PDU、属于哪个会话）、接收与发送缓冲区。所有跨层接口都经 `PduR`：`Dcm_StartOfReception`、`Dcm_CopyRxData`、`Dcm_TpRxIndication` 从 `CanTp` 收请求，`Dcm_CopyTxData`、`Dcm_TxConfirmation` 向 `CanTp` 交应答，发送用 `PduR_DcmTransmit`。
-- `Dcm_Dsp`（`src/core/Dcm/Dcm_Dsp.c`）：服务层。一张服务表是全部服务分发逻辑：每行是一个服务标识、允许的最低会话、允许的最低安全等级、处理函数和应答条件（肯定应答的 SID 偏移、是否带子功能）。请求进来后按表查行，不在表中回 0x11（serviceNotSupported），在表中但会话或安全不够回 0x7F + 0x33（securityAccessDenied）或 0x7E（subFunctionNotSupportedInActiveSession）。处理函数只做一件事：解析参数、调用应用回调、把应答写进发送缓冲区。
+- `Dcm_Dsp`（`src/core/Dcm/Dcm_Dsp.c`）：服务层。一张服务表是全部服务分发逻辑：每行（`Dcm_ServiceRowType`）是一个服务标识、允许的会话位掩码（`DCM_SESSION_BIT`，会话切换时安全等级清零之外的规则都由掩码表达）、允许的安全等级位掩码（`DCM_SECURITY_BIT`）、最小请求长度、子功能抑制应答是否有效、处理函数（`Dcm_Dsp<Name>`，在 `Dcm_Services.h` 中声明，由配置绑定）。请求进来后按表查行，不在表中回 0x11（serviceNotSupported），在表中但会话或安全不够回 0x7F + 0x33（securityAccessDenied）或 0x7E（subFunctionNotSupportedInActiveSession）。处理函数只做一件事：解析参数、调用应用回调、把应答写进发送缓冲区。
 - 应用回调（`Dcm_Cbk.h`，由项目实现）：读/写 DID、例程控制、安全访问的种子与密钥、会话切换通知、ECU 复位。`Dcm` 自己不实现业务逻辑，只把请求翻译成回调、把回调结果翻译成应答。
 
 执行模型是非阻塞的：`Dcm_MainFunction` 周期运行，接收完成后在一个周期内处理请求并发出应答（P2 服务器时间内）。应用回调返回 `DCM_E_PENDING` 表示稍后应答（0x31 异步例程、读长数据的 0x22），`Dcm_MainFunction` 在 P2 到期时发 `NRC 0x78`（responsePending），直到应用调用 `Dcm_SendResponse` 或 P2* 到期；第一批服务的回调都同步完成，不走到这条路径。
 
-缓冲区模型：每个协议行一个接收缓冲区（`DcmDslProtocolRxBufferSize`），整个 ECU 一个发送缓冲区（`DcmDslProtocolTxBufferSize`）；同一时间只处理一个请求，接收缓冲区正在使用时新的物理请求回 `DCM_E_BUSY` 并由 `CanTp` 回 OVFL，功能寻址请求不占缓冲区（只允许单帧且不发应答的服务除外）。配置表由 `casting` 的 `Dcm` 模式生成：`session`（标识、P2、P2*、允许的安全等级）、`security`（等级、种子长度）、`did`（编号、会话、安全等级、读回调、长度）、`service`（SID、会话、安全等级、子功能支持）、`protocol-row`（接收 PDU、发送 PDU、会话）。
+缓冲区模型：每个协议行一个接收缓冲区（`DcmDslProtocolRxBufferSize`），整个 ECU 一个发送缓冲区（`DcmDslProtocolTxBufferSize`）；同一时间只处理一个请求，接收缓冲区正在使用时新的物理请求回 `DCM_E_BUSY` 并由 `CanTp` 回 OVFL，功能寻址请求不占缓冲区（只允许单帧且不发应答的服务除外）。配置表（`Dcm_ConfigType`，由 `casting` 的 `Dcm` 模式生成）：`session`（标识、P2、P2*）、`security`（等级、种子长度、取种子回调、比密钥回调）、`did`（编号、会话掩码、安全掩码、读回调）、`service`（SID、会话掩码、安全掩码、最小长度、抑制位、处理函数）、`protocol-row`（接收 PDU、发送 PDU、是否功能寻址、接收缓冲区与长度）；另有安全访问错误次数上限 `DcmSecurityAttemptsMax` 与 S3 时间 `DcmS3ServerMs`。0x11 的复位在应答的发送确认之后才调用回调；0x27 错密钥计数达到上限后回 0x36；功能寻址请求只对 0x10 与 0x3E 应答，其余静默丢弃。
 
 第一批服务：0x10（会话控制）、0x11（ECU 复位）、0x22（按 ID 读数据）、0x27（安全访问）、0x3E（testerPresent）、0x14（清除 DTC）；第二批：0x28（通信控制）、0x2E（按 ID 写数据）、0x31（例程控制）、0x19（读 DTC）、0x2F（IO 控制）、0x29（身份认证，见信息安全主线）。FBL 用同一个 `Dcm`，按配置只启用刷写相关的服务。
 
