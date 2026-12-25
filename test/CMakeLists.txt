@@ -38,14 +38,20 @@ add_executable(chassis_test
     test_mem.c
     test_dem.c
     test_crypto.c
-    test_bridge.c
-    ${CHASSIS_CONFIG_DIR}/Bridge_Cfg.c
     test_os.c
     ${CHASSIS_CONFIG_DIR}/Os_Cfg.c
-    ../ports/host/Bridge_Udp.c
     test_idsm.c
     test_fbl.c
     ${CHASSIS_CONFIG_DIR}/IdsM_Cfg.c)
+
+# The host transport of the Bridge over UDP needs poll and the BSD socket
+# structures; the Bridge tests run on POSIX hosts only.
+if(NOT WIN32)
+    target_sources(chassis_test PRIVATE
+        test_bridge.c
+        ${CHASSIS_CONFIG_DIR}/Bridge_Cfg.c
+        ../ports/host/Bridge_Udp.c)
+endif()
 
 target_include_directories(chassis_test PRIVATE ${CHASSIS_CONFIG_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/config/ethif ${CMAKE_CURRENT_SOURCE_DIR}/config/tcpip ${CMAKE_CURRENT_SOURCE_DIR}/stubs
     ${CMAKE_CURRENT_SOURCE_DIR}/../ports/host)

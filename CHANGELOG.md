@@ -17,6 +17,8 @@
 
 ### Changed
 
+- `Bridge` 的标志掩码在 32 位内取反后再截断，消除 MSVC 的截断警告 C4310；`Bridge` 的主机 UDP 传输及其测试改为只在 POSIX 主机上构建（MSVC 没有 `poll`），Windows 主机测试跳过这组用例。
+- `test_cantp.c` 的块大小用例、`test_bridge.c` 的最大长度用例、`test_fbl.c` 的镜像烧写改为只读取缓冲区内的字节，消除 ASan 报告的三处越界读；主机测试在 gcc + ASan/UBSan 下全部通过。Closes #26。
 - 主机测试的整套配置（`Can`、`CanIf`、`CanTp`、`PduR`、`Dcm`、`Dem`、`Fls`、`Fee`、`NvM`、`Crypto`、`SecOC`、`IdsM`）改为 `casting` 由 `test/config/chassis-test.rkt` 生成的输出，不再手写；`dcm.rkt`、`dem.rkt` 并入这一个文件。配置点名的 RAM 块、任务回调和反应回调改由 `test/stubs/NvM_Test_Cbk.[ch]`、`test/stubs/IdsM_Test_Cbk.h` 声明，`test_mem.c`、`test_idsm.c` 改用生成的名字（`IDSM_BUS_OFF_RULE_STORM` 等）。`tools/joint-build.rkt` 改为重新生成、与入库文件逐一比对、再用生成结果构建和测试；CI 新增 `joint-build` 作业（需要 `casting` 的只读令牌 `CROSS_REPO_READ_TOKEN`）。
 - `Dem` 清状态位时在字节宽度内取反（`DEM_WITHOUT`），消除 MSVC 的截断警告 C4310。
 - MSVC 下主机测试定义 `_CRT_SECURE_NO_WARNINGS`。
