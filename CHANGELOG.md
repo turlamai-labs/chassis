@@ -10,6 +10,9 @@
 
 ### Added
 
+- 主机测试的 `Dem_Cfg.c`、`Dem_Cfg.h` 是 `casting`（0.8.0）由 `test/config/dem.rkt` 生成的输出，不再手写。
+- `Dem` 事件管理器：每个配置事件一个 ISO 14229-1 状态字节，事件报告（`Dem_SetEventStatus`）、操作周期（`Dem_OperationCycleStart`）、清除 DTC（`Dem_ClearDTC`，支持按组）、状态查询（可用位、按掩码计数、按掩码逐条读取）、`Dem_Init`/`Dem_DeInit`；开发错误按 `DEM_DEV_ERROR_DETECT` 报告。`Dcm` 的 0x19 与 0x14 由 `Dem` 提供数据，测试桩不再自备 DTC 表。
+
 - `Dcm` 服务端第二批服务：0x28 通信控制、0x2E 按 ID 写数据、0x31 例程控制、0x19 读 DTC（按状态掩码计数与列表）、0x2F IO 控制；数据标识增加写会话掩码、写安全掩码与写回调（`Dcm_DidRowType`），新回调在 `Dcm_Cbk.h`。
 - `Dcm` 服务端第一批服务：0x10 会话控制、0x11 ECU 复位、0x22 按 ID 读数据、0x27 安全访问、0x3E testerPresent、0x14 清除 DTC；`Dcm_Dsl`（会话、安全等级、S3、缓冲区、经 `PduR` 的收发）与 `Dcm_Dsp`（服务表分发、会话与安全位掩码、功能寻址过滤、子功能抑制）分层；应用回调在 `Dcm_Cbk.h`，处理函数在 `Dcm_Services.h` 由配置绑定。
 - 主机测试 `test_dcm.c`：请求以 CAN 帧注入主机驱动，经 CanIf、PduR、CanTp 到 `Dcm`，应答从主机驱动读回；独立的测试程序 `chassis_dcm_test`（与 `Dcm_Stub` 不能同在一个程序里）。`tools/joint-build.rkt` 在 `PATH` 里找 `racket`，找不到再用启动 Racket 的可执行文件。

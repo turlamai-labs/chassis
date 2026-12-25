@@ -124,3 +124,14 @@
 #undef DCM_STOP_SEC_CODE
 #endif
 
+
+/* Diagnostic event manager (Dem) */
+
+/* Executable code */
+#ifdef DEM_START_SEC_CODE
+#undef DEM_START_SEC_CODE
+#endif
+
+#ifdef DEM_STOP_SEC_CODE
+#undef DEM_STOP_SEC_CODE
+#endif
