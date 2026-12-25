@@ -59,7 +59,12 @@ jobs:
       - uses: Bogdanp/setup-racket@v1.16
         with:
           version: 'stable'
-      - name: Build and test with the generated configuration
+      # casting needs these packages; keel is pinned as in the CI of casting.
+      - name: Install the packages of casting
+        run: |
+          raco pkg install --auto --no-docs https://github.com/turlamai/keel.git#09c6f93aead2faaed75cc143ed05ffe243bd0404
+          raco pkg install --auto --no-docs mcp-stdio
+      - name: Regenerate the configuration, build and test
         run: racket tools/joint-build.rkt casting=${{ github.workspace }}/casting
       - name: Check crypto constant tables
         run: racket tools/crypto-tables.rkt

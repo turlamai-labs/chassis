@@ -54,11 +54,15 @@
   (printf "~a: ~a\n" label (string-join (map ~a (vector->list cmd)) " "))
   (apply system* (vector->list cmd)))
 
-;; Runs a command without showing its output; returns #t on a zero exit code.
-(define (run-quiet cmd)
-  (parameterize ([current-output-port (open-output-nowhere)]
-                 [current-error-port (open-output-nowhere)])
-    (apply system* (vector->list cmd))))
+;; Runs a command without showing its output; returns #t on a zero exit
+;; code and names the step on failure.
+(define (run-quiet label cmd)
+  (define ok
+    (parameterize ([current-output-port (open-output-nowhere)]
+                   [current-error-port (open-output-nowhere)])
+      (apply system* (vector->list cmd))))
+  (unless ok (eprintf "~a failed\n" label))
+  ok)
 
 ;; The text of a file with the line ends of the platform removed, so that a
 ;; checkout with other line endings compares equal.
@@ -83,10 +87,10 @@
 (define build (build-path work "build"))
 
 (define ok
-  (and (run-quiet (vector racket-exe (build-path casting-dir "casting-cli.rkt")
-                          "check" (~a "path=" config-path)))
-       (run-quiet (vector racket-exe (build-path casting-dir "casting-cli.rkt")
-                          "generate" (~a "path=" config-path) (~a "out=" generated)))
+  (and (run-quiet "casting check" (vector racket-exe (build-path casting-dir "casting-cli.rkt")
+                                             "check" (~a "path=" config-path)))
+       (run-quiet "casting generate" (vector racket-exe (build-path casting-dir "casting-cli.rkt")
+                                                "generate" (~a "path=" config-path) (~a "out=" generated)))
        (printf "generated files: ~a\n"
                (string-join (map (compose path->string file-name-from-path)
                                  (sort (directory-list generated)
@@ -112,9 +116,9 @@
                         (string-join differences ", "))
                (eprintf "regenerate them with casting and commit the result\n")))
          (null? differences))
-       (run-quiet (vector cmake-exe "-S" (path->string root) "-B" (path->string build)
-                         (~a "-DCHASSIS_CONFIG_DIR=" generated)
-                         "-DCMAKE_BUILD_TYPE=Debug"))
+       (run-quiet "cmake configure" (vector cmake-exe "-S" (path->string root) "-B" (path->string build)
+                                                 (~a "-DCHASSIS_CONFIG_DIR=" generated)
+                                                 "-DCMAKE_BUILD_TYPE=Debug"))
        (run "build" (vector cmake-exe "--build" (path->string build) "--config" "Debug"))
        (run "test" (vector ctest-exe "--test-dir" (path->string build) "-C" "Debug" "--output-on-failure"))))
 
