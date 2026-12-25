@@ -40,6 +40,8 @@ add_executable(chassis_test
     test_crypto.c
     test_bridge.c
     ${CHASSIS_CONFIG_DIR}/Bridge_Cfg.c
+    test_os.c
+    ${CHASSIS_CONFIG_DIR}/Os_Cfg.c
     ../ports/host/Bridge_Udp.c
     test_idsm.c
     test_fbl.c
