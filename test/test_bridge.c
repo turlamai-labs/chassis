@@ -19,6 +19,7 @@
  */
 
 #include <string.h>
+#include <poll.h>
 #include <unistd.h>
 #include "harness.h"
 #include "Bridge.h"
@@ -395,7 +396,7 @@ TEST_CASE(udp_transport_carries_a_frame)
         {
             break;
         }
-        (void)usleep(1000U);
+        (void)poll(NULL, 0, 1); /* one millisecond */
     }
     CHECK(datagram == (uint16)sizeof(GoldenFrame));
     CHECK(memcmp(PollBytes, GoldenFrame, sizeof(GoldenFrame)) == 0);
