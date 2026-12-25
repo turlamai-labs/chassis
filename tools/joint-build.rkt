@@ -39,7 +39,7 @@
 (define config-path (or (argument 'config) (build-path casting-dir "examples" "lidar-demo.rkt")))
 (define root (simplify-path (build-path (path-only (find-system-path 'run-file)) "..")))
 ;; The running interpreter runs casting, so the script does not depend on PATH.
-(define racket-exe (find-system-path 'exec-file))
+(define racket-exe (or (find-executable-path "racket") (find-system-path 'exec-file)))
 (define cmake-exe (or (find-executable-path "cmake")
                       (error "cmake not found on PATH")))
 (define ctest-exe (or (find-executable-path "ctest")
