@@ -6,6 +6,7 @@
 
 ### Added
 
+- `Com`（AUTOSAR SWS Com，`src/bus/Com`）：信号按 DBC 编号打包/解包（小端 LSB 起始、大端 MSB 起始的锯齿编号，跨字节、短位宽符号扩展、FLOAT32/64），更新位，传输属性（TRIGGERED / TRIGGERED_WITHOUT_REPETITION / TRIGGERED_ON_CHANGE / PENDING / NONE），发送模式 NONE/PERIODIC/DIRECT/MIXED 与重复次数、重复周期、最小延迟，`Com_IpduGroupStart/Stop`，接收超时监控与失效值通知，`Com_TriggerTransmit` 拷贝服务；下层拒绝时保留发送请求。`PduR` 新增 `com-tx` 源、`com` 目标与 `PduR_ComTransmit`。主机测试 `test/test_com.c`（13 个用例），配置样例 `test/config/Com_Cfg.*` 手写（casting 的 Com 表另立）。Closes #36。
 - `Os`：确定性调度——由系统定时器中断推进的计数器、调度表（长度 + 按节拍升序的到期点）、到期点激活任务、主函数按优先级执行待执行的激活；WCET 超时、迟到、丢失三类时序违规计数并交给配置的回调；`Os_NextScheduleTable` 在周期末切换表，`Os_StartScheduleTableSync` 在绝对节拍同步启动；开发错误经 Det 报告。`test/config/Os_Cfg.*` 为样板配置，主机测试 `test/test_os.c`（11 个用例）。Closes #33。
 - `DoIP`（ISO 13400-2:2019 服务端，`src/net/DoIP`）：UDP 车辆识别与声明、TCP 连接状态机（初始不活动、一般不活动、存活检查）、按连接重组与通用否定应答、路由激活（标准表 25 的应答码，拒绝时关闭套接字）、诊断报文先发正确认再经 `PduR` 交给 `Dcm`、`Dcm` 的应答经 `PduR_DcmTransmit` 由 `DoIP_Transmit` 在连接上发回、电源模式与实体状态。`PduR` 新增 `doip-rx`/`doip-tx` 源与 `doip` 目标及 `PduR_DoIP*` 路由函数；`SoAd` 连接组新增关闭回调 `SoAdConnClosed`。主机测试 `test/test_doip.c` 与 `Dcm` 测试同一程序，配置样例在 `test/config/doip`（手写，待 `casting` 生成）。
 - `EthIf`（AUTOSAR SWS Eth Interface）：控制器模式与发送状态、链路和物理地址服务、带 VLAN 标签插入（发送）与就地剥离（接收）的发送缓冲区、按 EtherType 向配置的用户分发接收帧、发送确认回调；主机测试 `test/test_ethif.c`，配置样例在 `test/config/ethif`（手写，待 `casting` 生成）。

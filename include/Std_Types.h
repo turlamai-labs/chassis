@@ -30,6 +30,8 @@ typedef int32_t sint32;
 typedef int64_t sint64;
 
 typedef uint8_t boolean;
+typedef float float32;
+typedef double float64;
 
 typedef uint8 Std_ReturnType;
 
