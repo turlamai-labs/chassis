@@ -10,6 +10,7 @@
 
 ### Added
 
+- `Dcm` 服务端第二批服务：0x28 通信控制、0x2E 按 ID 写数据、0x31 例程控制、0x19 读 DTC（按状态掩码计数与列表）、0x2F IO 控制；数据标识增加写会话掩码、写安全掩码与写回调（`Dcm_DidRowType`），新回调在 `Dcm_Cbk.h`。
 - `Dcm` 服务端第一批服务：0x10 会话控制、0x11 ECU 复位、0x22 按 ID 读数据、0x27 安全访问、0x3E testerPresent、0x14 清除 DTC；`Dcm_Dsl`（会话、安全等级、S3、缓冲区、经 `PduR` 的收发）与 `Dcm_Dsp`（服务表分发、会话与安全位掩码、功能寻址过滤、子功能抑制）分层；应用回调在 `Dcm_Cbk.h`，处理函数在 `Dcm_Services.h` 由配置绑定。
 - 主机测试 `test_dcm.c`：请求以 CAN 帧注入主机驱动，经 CanIf、PduR、CanTp 到 `Dcm`，应答从主机驱动读回；独立的测试程序 `chassis_dcm_test`（与 `Dcm_Stub` 不能同在一个程序里）。`tools/joint-build.rkt` 在 `PATH` 里找 `racket`，找不到再用启动 Racket 的可执行文件。
 - 仓库基础：专有许可、编码与注释规范、注释规范自动检查、CI（gcc 和 clang 两种编译器编译并运行单元测试）。

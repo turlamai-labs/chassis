@@ -429,6 +429,207 @@ TEST_CASE(invalid_id_reports_development_error)
     CHECK(error.ErrorId == DCM_E_INVALID_ID);
 }
 
+/**
+ * @brief Enter the extended session and unlock level 1.
+ */
+static void unlockExtended(void)
+{
+    const unsigned char session[2] = {0x10U, 0x03U};
+    const unsigned char seedRequest[2] = {0x27U, 0x01U};
+    const unsigned char keyRequest[6] = {0x27U, 0x02U, 0xA5U, 0x5AU, 0xA5U, 0x5AU};
+
+    request(RX_PHYS, session, 2U);
+    request(RX_PHYS, seedRequest, 2U);
+    request(RX_PHYS, keyRequest, 6U);
+    CHECK(Dcm_GetSecurityLevel() == 1U);
+}
+
+TEST_CASE(write_data_by_id_calls_callback)
+{
+    const unsigned char tester[5] = {0x2EU, 0x02U, 0x03U, 0x0AU, 0x0BU};
+    const unsigned char expected[3] = {0x6EU, 0x02U, 0x03U};
+    unsigned char written[8];
+
+    setup();
+    unlockExtended();
+    request(RX_PHYS, tester, 5U);
+    checkAnswer(expected, 3U);
+    CHECK(Dcm_Cbk_Stub_LastWrite(written, 8U) == 2U);
+    CHECK(written[0] == 0x0AU);
+    CHECK(written[1] == 0x0BU);
+}
+
+TEST_CASE(write_read_only_did_is_rejected)
+{
+    const unsigned char tester[4] = {0x2EU, 0xF1U, 0x90U, 0x01U};
+    const unsigned char expected[3] = {0x7FU, 0x2EU, 0x31U};
+    unsigned char written[8];
+
+    setup();
+    request(RX_PHYS, tester, 4U);
+    checkAnswer(expected, 3U);
+    CHECK(Dcm_Cbk_Stub_LastWrite(written, 8U) == 0U);
+}
+
+TEST_CASE(write_without_security_is_rejected)
+{
+    const unsigned char tester[4] = {0x2EU, 0x02U, 0x03U, 0x01U};
+    const unsigned char expected[3] = {0x7FU, 0x2EU, 0x33U};
+
+    setup();
+    request(RX_PHYS, tester, 4U);
+    checkAnswer(expected, 3U);
+}
+
+TEST_CASE(write_refused_by_callback_is_rejected)
+{
+    const unsigned char tester[4] = {0x2EU, 0x02U, 0x03U, 0x01U};
+    const unsigned char expected[3] = {0x7FU, 0x2EU, 0x22U};
+
+    setup();
+    unlockExtended();
+    Dcm_Cbk_Stub_RefuseWrite(1);
+    request(RX_PHYS, tester, 4U);
+    checkAnswer(expected, 3U);
+}
+
+TEST_CASE(communication_control_calls_callback)
+{
+    const unsigned char tester[3] = {0x28U, 0x01U, 0x03U};
+    const unsigned char expected[2] = {0x68U, 0x01U};
+    uint8 type = 0U;
+
+    setup();
+    request(RX_PHYS, tester, 3U);
+    checkAnswer(expected, 2U);
+    CHECK(Dcm_Cbk_Stub_LastCommunicationControl(&type) == DCM_COMMUNICATION_ENABLE_RX_ONLY);
+    CHECK(type == DCM_COMMUNICATION_TYPE_NORMAL_AND_NETWORK_MANAGEMENT);
+}
+
+TEST_CASE(communication_control_refused_by_callback)
+{
+    const unsigned char tester[3] = {0x28U, 0x03U, 0x01U};
+    const unsigned char expected[3] = {0x7FU, 0x28U, 0x22U};
+
+    setup();
+    Dcm_Cbk_Stub_RefuseCommunicationControl(1);
+    request(RX_PHYS, tester, 3U);
+    checkAnswer(expected, 3U);
+}
+
+TEST_CASE(communication_control_with_unknown_type_is_rejected)
+{
+    const unsigned char tester[3] = {0x28U, 0x00U, 0x04U};
+    const unsigned char expected[3] = {0x7FU, 0x28U, 0x31U};
+
+    setup();
+    request(RX_PHYS, tester, 3U);
+    checkAnswer(expected, 3U);
+}
+
+TEST_CASE(communication_control_answer_may_be_suppressed)
+{
+    const unsigned char tester[3] = {0x28U, 0x80U, 0x01U};
+
+    setup();
+    request(RX_PHYS, tester, 3U);
+    CHECK(answerCount() == 0U);
+}
+
+TEST_CASE(read_dtc_information_counts_by_status_mask)
+{
+    const unsigned char tester[3] = {0x19U, 0x01U, 0x01U};
+    const unsigned char expected[5] = {0x59U, 0x01U, 0x0FU, 0x00U, 0x01U};
+
+    setup();
+    request(RX_PHYS, tester, 3U);
+    checkAnswer(expected, 5U);
+}
+
+TEST_CASE(read_dtc_information_lists_by_status_mask)
+{
+    const unsigned char tester[3] = {0x19U, 0x02U, 0x01U};
+    const unsigned char expected[7] = {0x59U, 0x02U, 0x0FU, 0x12U, 0x34U, 0x56U, 0x09U};
+
+    setup();
+    request(RX_PHYS, tester, 3U);
+    checkAnswer(expected, 7U);
+}
+
+TEST_CASE(read_dtc_information_with_unknown_sub_function_is_rejected)
+{
+    const unsigned char tester[3] = {0x19U, 0x04U, 0x01U};
+    const unsigned char expected[3] = {0x7FU, 0x19U, 0x12U};
+
+    setup();
+    request(RX_PHYS, tester, 3U);
+    checkAnswer(expected, 3U);
+}
+
+TEST_CASE(routine_control_starts_routine)
+{
+    const unsigned char tester[5] = {0x31U, 0x01U, 0x03U, 0x01U, 0x7FU};
+    const unsigned char expected[4] = {0x71U, 0x01U, 0x03U, 0x01U};
+    const uint8 * options = NULL;
+    uint32 length = 0U;
+
+    setup();
+    request(RX_PHYS, tester, 5U);
+    checkAnswer(expected, 4U);
+    CHECK(Dcm_Cbk_Stub_LastRoutineControl(&options, &length) == DCM_ROUTINE_START);
+    CHECK(length == 1U);
+    CHECK(options[0] == 0x7FU);
+}
+
+TEST_CASE(routine_control_returns_results)
+{
+    const unsigned char tester[4] = {0x31U, 0x03U, 0x03U, 0x01U};
+    const unsigned char expected[6] = {0x71U, 0x03U, 0x03U, 0x01U, 0x11U, 0x22U};
+
+    setup();
+    request(RX_PHYS, tester, 4U);
+    checkAnswer(expected, 6U);
+}
+
+TEST_CASE(routine_control_of_unknown_routine_is_rejected)
+{
+    const unsigned char tester[4] = {0x31U, 0x01U, 0x09U, 0x99U};
+    const unsigned char expected[3] = {0x7FU, 0x31U, 0x31U};
+
+    setup();
+    request(RX_PHYS, tester, 4U);
+    checkAnswer(expected, 3U);
+}
+
+TEST_CASE(io_control_calls_callback)
+{
+    const unsigned char tester[5] = {0x2FU, 0x02U, 0x03U, 0x02U, 0x55U};
+    const unsigned char expected[4] = {0x6FU, 0x02U, 0x03U, 0x02U};
+    uint16 did = 0U;
+    const uint8 * state = NULL;
+    uint32 length = 0U;
+
+    setup();
+    unlockExtended();
+    request(RX_PHYS, tester, 5U);
+    checkAnswer(expected, 4U);
+    CHECK(Dcm_Cbk_Stub_LastIoControl(&did, &state, &length) == DCM_IO_CONTROL_FREEZE_CURRENT_STATE);
+    CHECK(did == DCM_CBK_STUB_DID_SECRET);
+    CHECK(length == 1U);
+    CHECK(state[0] == 0x55U);
+}
+
+TEST_CASE(io_control_with_unknown_parameter_is_rejected)
+{
+    const unsigned char tester[4] = {0x2FU, 0x02U, 0x03U, 0x04U};
+    const unsigned char expected[3] = {0x7FU, 0x2FU, 0x31U};
+
+    setup();
+    unlockExtended();
+    request(RX_PHYS, tester, 4U);
+    checkAnswer(expected, 3U);
+}
+
 TEST_LIST(Dcm,
     TEST_ENTRY(service_before_init_reports_uninit),
     TEST_ENTRY(buffer_busy_during_reception),
@@ -449,5 +650,21 @@ TEST_LIST(Dcm,
     TEST_ENTRY(clear_diagnostic_information_calls_dem),
     TEST_ENTRY(functional_request_answers_only_session_control),
     TEST_ENTRY(s3_returns_to_default_session),
-    TEST_ENTRY(invalid_id_reports_development_error)
+    TEST_ENTRY(invalid_id_reports_development_error),
+    TEST_ENTRY(write_data_by_id_calls_callback),
+    TEST_ENTRY(write_read_only_did_is_rejected),
+    TEST_ENTRY(write_without_security_is_rejected),
+    TEST_ENTRY(write_refused_by_callback_is_rejected),
+    TEST_ENTRY(communication_control_calls_callback),
+    TEST_ENTRY(communication_control_refused_by_callback),
+    TEST_ENTRY(communication_control_with_unknown_type_is_rejected),
+    TEST_ENTRY(communication_control_answer_may_be_suppressed),
+    TEST_ENTRY(read_dtc_information_counts_by_status_mask),
+    TEST_ENTRY(read_dtc_information_lists_by_status_mask),
+    TEST_ENTRY(read_dtc_information_with_unknown_sub_function_is_rejected),
+    TEST_ENTRY(routine_control_starts_routine),
+    TEST_ENTRY(routine_control_returns_results),
+    TEST_ENTRY(routine_control_of_unknown_routine_is_rejected),
+    TEST_ENTRY(io_control_calls_callback),
+    TEST_ENTRY(io_control_with_unknown_parameter_is_rejected)
 );

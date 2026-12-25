@@ -65,12 +65,18 @@ const Dcm_DidRowType DcmDids[DCM_DID_COUNT] =
         DCM_SESSION_MASK_ALL,               /* sessions */
         DCM_SECURITY_MASK_LOCKED,           /* security */
         Dcm_Cbk_Stub_ReadDid,               /* read */
+        DCM_SESSION_MASK_ALL,               /* write-sessions */
+        DCM_SECURITY_MASK_LOCKED,           /* write-security */
+        NULL_PTR,                           /* write */
     },
     {
         (0x203U),
         DCM_SESSION_BIT(DCM_SESSION_EXTENDED),
         DCM_SECURITY_BIT(1U),
         Dcm_Cbk_Stub_ReadDid,
+        DCM_SESSION_MASK_ALL,
+        DCM_SECURITY_BIT(1U),
+        Dcm_Cbk_Stub_WriteSecret,
     },
 };
 
@@ -124,6 +130,46 @@ const Dcm_ServiceRowType DcmServices[DCM_SERVICE_COUNT] =
         (2U),
         STD_ON,
         Dcm_DspTesterPresent,
+    },
+    {
+        (0x2EU),
+        DCM_SESSION_MASK_ALL,
+        DCM_SECURITY_MASK_ALL,
+        (4U),
+        STD_OFF,
+        Dcm_DspWriteDataByIdentifier,
+    },
+    {
+        (0x28U),
+        DCM_SESSION_MASK_ALL,
+        DCM_SECURITY_MASK_ALL,
+        (3U),
+        STD_ON,
+        Dcm_DspCommunicationControl,
+    },
+    {
+        (0x19U),
+        DCM_SESSION_MASK_ALL,
+        DCM_SECURITY_MASK_ALL,
+        (3U),
+        STD_OFF,
+        Dcm_DspReadDtcInformation,
+    },
+    {
+        (0x31U),
+        DCM_SESSION_MASK_ALL,
+        DCM_SECURITY_MASK_ALL,
+        (4U),
+        STD_OFF,
+        Dcm_DspRoutineControl,
+    },
+    {
+        (0x2FU),
+        DCM_SESSION_MASK_ALL,
+        DCM_SECURITY_MASK_ALL,
+        (4U),
+        STD_OFF,
+        Dcm_DspInputOutputControlByIdentifier,
     },
 };
 
