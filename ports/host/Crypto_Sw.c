@@ -753,7 +753,7 @@ static Std_ReturnType Crypto_Sw_AesGcm(const uint8 key[16], const uint8 * iv, ui
     for (offset = 0U; offset < length; offset += 16U)
     {
         uint8 keystream[16];
-        uint8 n = (uint8)(((length - offset) > 16U) ? 16U : (length - offset));
+        uint8 n = (uint8)(((uint16)(length - offset) > 16U) ? 16U : (uint16)(length - offset));
 
         Crypto_Sw_Inc32(counter);
         for (i = 0U; i < 16U; i++)
