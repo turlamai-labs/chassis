@@ -45,8 +45,7 @@ typedef enum
  */
 typedef struct
 {
-    PduIdType SecOCTxPduId;              /* Identifier the upper layer uses in SecOC_IfTransmit. */
-    PduIdType SecOCSecuredTxPduId;       /* Identifier the PDU router uses for the secured I-PDU. */
+    PduIdType SecOCTxPduId;              /* Identifier of the PDU towards the upper layer and the router. */
     PduLengthType SecOCAuthPduMaxLength; /* Longest authentic I-PDU accepted from the upper layer. */
     uint16 SecOCDataId;                  /* Data identifier; enters the authenticator. */
     uint8 SecOCKeyId;                    /* Crypto key slot of the authenticator key. */
@@ -59,8 +58,7 @@ typedef struct
  */
 typedef struct
 {
-    PduIdType SecOCRxPduId;              /* Identifier the PDU router uses in SecOC_RxIndication. */
-    PduIdType SecOCAuthenticRxPduId;      /* Identifier of the authentic I-PDU towards the PDU router. */
+    PduIdType SecOCRxPduId;              /* Identifier of the PDU towards the router. */
     PduLengthType SecOCAuthPduMaxLength; /* Longest authentic I-PDU accepted. */
     uint16 SecOCDataId;                  /* Data identifier; enters the authenticator. */
     uint8 SecOCKeyId;                    /* Crypto key slot of the authenticator key. */

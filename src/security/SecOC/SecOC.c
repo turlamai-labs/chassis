@@ -192,26 +192,6 @@ static const SecOC_RxPduConfigType * SecOC_FindRx(PduIdType rxPduId)
 }
 
 /**
- * @brief Find a transmit PDU by the identifier of the secured I-PDU.
- * @param[in] securedTxPduId The identifier.
- * @return The entry or NULL_PTR.
- */
-static const SecOC_TxPduConfigType * SecOC_FindTxSecured(PduIdType securedTxPduId)
-{
-    const SecOC_TxPduConfigType * result = NULL_PTR;
-    uint8 i;
-
-    for (i = 0U; i < SecOC_Config->SecOCTxPduCount; i++)
-    {
-        if (SecOC_Config->SecOCTxPdus[i].SecOCSecuredTxPduId == securedTxPduId)
-        {
-            result = &SecOC_Config->SecOCTxPdus[i];
-        }
-    }
-    return result;
-}
-
-/**
  * @brief Rebuild the full freshness value of a received frame from the last
  *        accepted counter and the received low bytes.
  * @param[in] state The state of the receive PDU.
@@ -289,10 +269,7 @@ static Std_ReturnType SecOC_CheckConfig(const SecOC_ConfigType * config)
         }
         for (j = (uint8)(i + 1U); (j < config->SecOCTxPduCount) && (result == E_OK); j++)
         {
-            if ((pdu->SecOCTxPduId == config->SecOCTxPdus[j].SecOCTxPduId)
-                || (pdu->SecOCSecuredTxPduId == config->SecOCTxPdus[j].SecOCSecuredTxPduId)
-                || (pdu->SecOCTxPduId == config->SecOCTxPdus[j].SecOCSecuredTxPduId)
-                || (pdu->SecOCSecuredTxPduId == config->SecOCTxPdus[j].SecOCTxPduId))
+            if (pdu->SecOCTxPduId == config->SecOCTxPdus[j].SecOCTxPduId)
             {
                 result = E_NOT_OK;
             }
@@ -309,10 +286,7 @@ static Std_ReturnType SecOC_CheckConfig(const SecOC_ConfigType * config)
         }
         for (j = (uint8)(i + 1U); (j < config->SecOCRxPduCount) && (result == E_OK); j++)
         {
-            if ((pdu->SecOCRxPduId == config->SecOCRxPdus[j].SecOCRxPduId)
-                || (pdu->SecOCAuthenticRxPduId == config->SecOCRxPdus[j].SecOCAuthenticRxPduId)
-                || (pdu->SecOCRxPduId == config->SecOCRxPdus[j].SecOCAuthenticRxPduId)
-                || (pdu->SecOCAuthenticRxPduId == config->SecOCRxPdus[j].SecOCRxPduId))
+            if (pdu->SecOCRxPduId == config->SecOCRxPdus[j].SecOCRxPduId)
             {
                 result = E_NOT_OK;
             }
@@ -425,7 +399,7 @@ Std_ReturnType SecOC_IfTransmit(PduIdType SecOCTxPduId, const PduInfoType * PduI
                 }
                 secured.SduDataPtr = SecOC_TxBuffer;
                 secured.SduLength = length + (PduLengthType)pdu->SecOCFreshnessValueLength + (PduLengthType)pdu->SecOCAuthInfoLength;
-                result = PduR_SecOCTransmit(pdu->SecOCSecuredTxPduId, &secured);
+                result = PduR_SecOCTransmit(pdu->SecOCTxPduId, &secured);
             }
         }
     }
@@ -508,7 +482,7 @@ void SecOC_TxConfirmation(PduIdType SecOCTxPduId, Std_ReturnType Result)
     {
         SecOC_ReportError(SECOC_SID_TX_CONFIRMATION, SECOC_E_UNINIT);
     }
-    else if (SecOC_FindTxSecured(SecOCTxPduId) == NULL_PTR)
+    else if (SecOC_FindTx(SecOCTxPduId) == NULL_PTR)
     {
         SecOC_ReportError(SECOC_SID_TX_CONFIRMATION, SECOC_E_INVALID_ID);
     }
@@ -568,7 +542,7 @@ void SecOC_MainFunction(void)
                     state->CounterKnown = 1U;
                     authentic.SduDataPtr = &SecOC_RxBuffers[i][SECOC_MAC_PREFIX_LENGTH];
                     authentic.SduLength = state->Length;
-                    PduR_SecOCIfRxIndication(pdu->SecOCAuthenticRxPduId, &authentic);
+                    PduR_SecOCIfRxIndication(pdu->SecOCRxPduId, &authentic);
                 }
                 else
                 {

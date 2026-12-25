@@ -24,9 +24,7 @@
 #define SECOC_RX_BUFFER_SIZE          (14U)   /* MAC prefix and 8 payload bytes. */
 
 #define SECOC_TX_PDU_SENSOR            (1U)    /* Identifier the upper layer uses. */
-#define SECOC_SECURED_PDU_SENSOR       (0U)    /* Identifier towards PduR. */
 #define SECOC_RX_PDU_SENSOR            (0U)    /* Identifier towards PduR. */
-#define SECOC_AUTHENTIC_PDU_SENSOR      (0U)    /* Identifier towards PduR. */
 
 /* Configuration of the module, defined in SecOC_Cfg.c. */
 extern const SecOC_ConfigType SecOC_Configuration;

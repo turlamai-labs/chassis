@@ -263,7 +263,7 @@ TEST_CASE(services_report_development_errors)
     expect_error(SECOC_E_UNINIT);
     CHECK(SecOC_VerificationStatus(SECOC_RX_PDU_SENSOR) == SECOC_VERIFICATION_NOT_VERIFIED);
     expect_error(SECOC_E_UNINIT);
-    SecOC_TxConfirmation(SECOC_SECURED_PDU_SENSOR, E_OK);
+    SecOC_TxConfirmation(SECOC_TX_PDU_SENSOR, E_OK);
     expect_error(SECOC_E_UNINIT);
 
     SecOC_Init(&SecOC_Configuration);
@@ -277,8 +277,8 @@ TEST_CASE(services_report_development_errors)
     expect_error(SECOC_E_INVALID_LENGTH);
     SecOC_RxIndication(SECOC_RX_PDU_SENSOR, NULL_PTR);
     expect_error(SECOC_E_PARAM_POINTER);
-    SecOC_TxConfirmation(SECOC_SECURED_PDU_SENSOR, E_OK);
     SecOC_TxConfirmation(SECOC_TX_PDU_SENSOR, E_OK);
+    SecOC_TxConfirmation(99U, E_OK);
     expect_error(SECOC_E_INVALID_ID);
 }
 
@@ -305,14 +305,14 @@ TEST_CASE(configuration_rules_are_checked_at_init)
     SecOC_Init(&config);
     expect_error(SECOC_E_INIT_FAILED);
 
-    /* The same identifier for the authentic and the secured I-PDU is a duplicate key. */
+    /* A receive PDU whose payload does not fit the receive buffer. */
     rx.SecOCAuthInfoLength = 8U;
-    tx.SecOCSecuredTxPduId = SECOC_TX_PDU_SENSOR;
+    rx.SecOCAuthPduMaxLength = 9U;
     SecOC_Init(&config);
     expect_error(SECOC_E_INIT_FAILED);
 
-    /* A payload that does not fit the transmit buffer. */
-    tx.SecOCSecuredTxPduId = SECOC_SECURED_PDU_SENSOR;
+    /* A transmit PDU whose payload does not fit the transmit buffer. */
+    rx.SecOCAuthPduMaxLength = 8U;
     tx.SecOCAuthPduMaxLength = 20U;
     SecOC_Init(&config);
     expect_error(SECOC_E_INIT_FAILED);

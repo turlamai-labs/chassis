@@ -15,7 +15,6 @@ const SecOC_TxPduConfigType SecOC_TxPdus[SECOC_TX_PDU_COUNT] =
 {
     {
         SECOC_TX_PDU_SENSOR,            /* Authentic I-PDU towards the upper layer */
-        SECOC_SECURED_PDU_SENSOR,       /* Secured I-PDU towards PduR */
         8U,                             /* Longest authentic I-PDU */
         0x0102U,                        /* Data identifier */
         0U,                             /* Crypto key slot */
@@ -28,7 +27,6 @@ const SecOC_RxPduConfigType SecOC_RxPdus[SECOC_RX_PDU_COUNT] =
 {
     {
         SECOC_RX_PDU_SENSOR,            /* Secured I-PDU towards PduR */
-        SECOC_AUTHENTIC_PDU_SENSOR,     /* Authentic I-PDU towards PduR */
         8U,                             /* Longest authentic I-PDU */
         0x0102U,                        /* Data identifier */
         0U,                             /* Crypto key slot */
