@@ -4,7 +4,7 @@
 #include "Dcm_Cbk_Stub.h"
 
 /* Byte arrays of the instances, one per buffer field. */
-static uint8 DcmProtocolRows_PHYSICAL[32U];
+static uint8 DcmProtocolRows_PHYSICAL[128U];
 static uint8 DcmProtocolRows_FUNCTIONAL[8U];
 
 /* One connection to the tester: a receive PDU, a transmit PDU and a request buffer. */
@@ -15,7 +15,7 @@ const Dcm_ProtocolRowType DcmProtocolRows[DCM_PROTOCOL_ROW_COUNT] =
         DCM_TX_SDU_DIAG_RESPONSE,           /* tx-pdu */
         STD_OFF,                            /* functional */
         DcmProtocolRows_PHYSICAL,           /* rx-buffer */
-        (32U),                              /* rx-buffer-size */
+        (128U),                             /* rx-buffer-size */
     },
     {
         DCM_RX_SDU_DIAG_REQUEST_FUNCTIONAL,
@@ -117,7 +117,7 @@ const Dcm_ServiceRowType DcmServices[DCM_SERVICE_COUNT] =
     },
     {
         (0x27U),
-        DCM_SESSION_BIT(DCM_SESSION_DEFAULT) | DCM_SESSION_BIT(DCM_SESSION_EXTENDED),
+        DCM_SESSION_BIT(DCM_SESSION_DEFAULT) | DCM_SESSION_BIT(DCM_SESSION_EXTENDED) | DCM_SESSION_BIT(DCM_SESSION_PROGRAMMING),
         DCM_SECURITY_MASK_ALL,
         (2U),
         STD_OFF,
@@ -157,7 +157,7 @@ const Dcm_ServiceRowType DcmServices[DCM_SERVICE_COUNT] =
     },
     {
         (0x31U),
-        DCM_SESSION_MASK_ALL,
+        DCM_SESSION_BIT(DCM_SESSION_DEFAULT) | DCM_SESSION_BIT(DCM_SESSION_EXTENDED) | DCM_SESSION_BIT(DCM_SESSION_PROGRAMMING),
         DCM_SECURITY_MASK_ALL,
         (4U),
         STD_OFF,
@@ -170,6 +170,30 @@ const Dcm_ServiceRowType DcmServices[DCM_SERVICE_COUNT] =
         (4U),
         STD_OFF,
         Dcm_DspInputOutputControlByIdentifier,
+    },
+    {
+        (0x34U),
+        DCM_SESSION_BIT(DCM_SESSION_PROGRAMMING),
+        DCM_SECURITY_BIT(1U),
+        (4U),
+        STD_OFF,
+        Dcm_DspRequestDownload,
+    },
+    {
+        (0x36U),
+        DCM_SESSION_BIT(DCM_SESSION_PROGRAMMING),
+        DCM_SECURITY_BIT(1U),
+        (2U),
+        STD_OFF,
+        Dcm_DspTransferData,
+    },
+    {
+        (0x37U),
+        DCM_SESSION_BIT(DCM_SESSION_PROGRAMMING),
+        DCM_SECURITY_BIT(1U),
+        (2U),
+        STD_OFF,
+        Dcm_DspRequestTransferExit,
     },
 };
 
@@ -186,6 +210,9 @@ const Dcm_ConfigType Dcm_Configuration =
     (5000U),                        /* DcmS3ServerMs */
     DcmTxBufferStorage,             /* DcmTxBufferSize (array) */
     (32U),                          /* DcmTxBufferSize */
+    DCM_DOWNLOAD_PROTECTION_CMAC,   /* DcmDownloadProtection */
+    (8U),                           /* DcmDownloadMacLength */
+    (3U),                           /* DcmDownloadKeyId */
     DcmProtocolRows,                /* protocol-row (array) */
     DcmSessions,                    /* session (array) */
     DcmSecurityLevels,              /* security (array) */

@@ -9,6 +9,7 @@
 - 主机测试的 `Dcm_Cfg.c`、`Dcm_Cfg.h` 改为 `casting`（0.6.2）由 `test/config/dcm.rkt` 生成的输出，不再手写；生成命令写在 `dcm.rkt` 的头注释里。
 
 ### Added
+- `Dcm` 安全下载（0x34 请求下载、0x36 传输数据、0x37 请求传输退出）：范围检查与擦除、写入、结束三个动作由 `Dcm_Cbk.h` 的回调交给项目；每个 0x36 块带保护字段，配置 `DcmDownloadProtection` 选 `NONE`、`CMAC`（长度 1..16，默认 8）或 `SIGNATURE`（64 字节 ECDSA），保护对象是 SHA-256(4 字节大端地址 ‖ 块序号 ‖ 数据)，校验失败回 0x33 且不写入；最大块长度由最小的物理协议行接收缓冲算出；会话切换终止下载。主机测试 `test_dcm.c` 含“签名下载后 `Fbl_VerifyImage` 通过”的端到端用例。配置项由 `casting` 0.13.0 生成。
 - `FBL` 引导加载程序（`src/boot/Fbl`）：应用镜像 = 64 字节头 + 负载 + 64 字节 ECDSA P-256 签名（r‖s），签名覆盖 SHA-256(头‖负载)；`Fbl_Init` 校验槽配置，`Fbl_VerifyImage` 先查头（魔数、格式版本、长度在槽内、完整标志、安全版本不低于项目回调给出的最小版本）再分块哈希并经 `Crypto_EcdsaVerify` 验签，结果记在槽里（`Fbl_GetImageState`、`Fbl_GetVerifyResult`），`Fbl_StartApplication` 只启动验证通过的槽，第一个槽损坏时回退到第二个槽。镜像格式见 `docs/architecture.md`。主机测试 `test_fbl.c`。
 - `Crypto` 的 ECDSA P-256（`Crypto_EcdsaSign`、`Crypto_EcdsaVerify`，SID 0x13/0x14）：私钥 32 字节、公钥 64 字节（x‖y）、签名 64 字节（r‖s），用途位 `CRYPTO_KEY_USAGE_SIGNATURE_GENERATE`/`CRYPTO_KEY_USAGE_SIGNATURE_VERIFY`，验签失败报告 `CRYPTO_E_VERIFY_FAILED`。主机参考引擎 `ports/host/Crypto_Sw_P256.c`（Montgomery 域乘法、Jacobian 坐标、Fermat 求逆、nonce 取自 `Crypto_Sw_Random`），按 RFC 6979 A.2.5 的向量测试。
 - `IdsM` 入侵检测管理器（`src/security/IdsM`）：五张规则表（控制器 bus-off、非预期帧、接收 PDU 限流、0x27 密钥失败、SecOC 校验失败），每条规则写一个窗口内允许的次数和窗口长度（以 `IdsM_MainFunction` 计）；达到上限产生一个事件并重新开始窗口，安静的窗口清零。事件格式（种类、规则、计数、限定值）与 `powertrain` 的 `IdsM` 相同，交给配置里的项目反应函数，`IdsM_GetLastEvent` 读取最近一次事件。`CanIf`（bus-off、无接收 PDU 的帧、每帧接收）、`Dcm`（0x27 密钥比对）、`SecOC`（校验结果）已接入传感器；未初始化时传感器静默忽略。主机测试 `test_idsm.c`。

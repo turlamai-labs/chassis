@@ -131,4 +131,34 @@ Std_ReturnType Dcm_Cbk_CountDtcsByStatusMask(uint8 StatusMask, uint16 * Count);
 Std_ReturnType Dcm_Cbk_GetDtcByStatusMask(uint8 StatusMask, uint16 Index, uint32 * Dtc,
                                            uint8 * Status);
 
+/**
+ * @brief Accept a download (0x34): check the range and prepare the memory.
+ * @param[in] Address First address of the range.
+ * @param[in] Size Number of bytes the tester announced.
+ * @return 0 when the range is accepted, otherwise the negative response code
+ *         to send (requestOutOfRange when the range is not programmable,
+ *         generalProgrammingFailure when preparing it failed).
+ */
+uint8 Dcm_Cbk_RequestDownload(uint32 Address, uint32 Size);
+
+/**
+ * @brief Write one block of a download (0x36) to the memory.
+ * @param[in] Address Address the block belongs to.
+ * @param[in] Data Block bytes.
+ * @param[in] Length Number of bytes.
+ * @return 0 when the block was written, otherwise the negative response code
+ *         to send (generalProgrammingFailure when the write failed).
+ */
+uint8 Dcm_Cbk_TransferData(uint32 Address, const uint8 * Data, uint32 Length);
+
+/**
+ * @brief Finish a download (0x37): flush the memory and check what arrived.
+ * @param[in] Address First address of the range.
+ * @param[in] Transferred Number of bytes the tester sent.
+ * @param[in] Size Number of bytes the tester announced.
+ * @return 0 when the download is complete, otherwise the negative response code
+ *         to send (requestSequenceError or generalProgrammingFailure).
+ */
+uint8 Dcm_Cbk_RequestTransferExit(uint32 Address, uint32 Transferred, uint32 Size);
+
 #endif /* DCM_CBK_H */

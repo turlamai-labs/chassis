@@ -40,6 +40,11 @@
 | SRS_Dcm_00010 | 0x14 清除 DTC：清除 `Dem` 的 DTC 状态，非法组回 0x31 | `clear_diagnostic_information_calls_dem` |
 | SRS_Dcm_00011 | 应答路由：功能寻址收到的请求只对会话控制和 testerPresent 应答，其余服务不应答；应答走协议行配置的发送 PDU | `functional_request_answers_only_session_control` |
 | SRS_Dcm_00012 | 开发错误按 `DCM_DEV_ERROR_DETECT` 报告：未初始化、无效标识、空指针、配置不符 | `invalid_id_reports_development_error` |
+| SRS_Dcm_00013 | 0x34 请求下载：只支持子功能 0 与未压缩、未加密的数据格式，地址与长度各 1/2/4 字节；经应用回调（范围检查与擦除）通过后应答最大块长度，该长度等于最小物理协议行接收缓冲减 2 再减保护字段；数据格式不支持回 0x31，长度不符回 0x13，回调拒绝回 0x33 | `request_download_rejects_what_it_can_not_do`、`download_blocks_follow_the_sequence` |
+| SRS_Dcm_00014 | 0x36 传输数据：块序号从 1 起递增、0xFF 后回 0；无下载回 0x24，序号错回 0x73，空块或超最大块回 0x13，超过宣布长度回 0x31；数据经应用回调写入 | `download_blocks_follow_the_sequence`、`download_refuses_a_block_with_a_wrong_mac_and_tolerates_a_retry` |
+| SRS_Dcm_00015 | 0x37 请求传输退出：只接受正好 2 字节的请求；回调决定结果，成功后下载结束；无下载回 0x24 | `transfer_exit_requires_every_announced_byte` |
+| SRS_Dcm_00016 | 下载按块保护：每个 0x36 块带 CMAC（长度 1..16，取密钥槽做 AES-CMAC，比较前 N 字节）或 ECDSA 签名（64 字节，验签密钥槽），保护对象是 SHA-256(4 字节大端地址 ‖ 块序号 ‖ 数据)；校验失败回 0x33，数据不写入 | `download_refuses_a_block_with_a_wrong_mac_and_tolerates_a_retry`、`signature_protected_download_verifies_every_block`、`download_writes_a_signed_image_that_secure_boot_accepts` |
+| SRS_Dcm_00017 | 下载状态：`Dcm_Init` 校验保护参数（保护方式、CMAC 长度、有保护时密钥槽非零、物理接收缓冲够放头部与保护字段），不合法报告 `DCM_E_INIT_FAILED`；会话切换终止下载 | `download_protection_is_checked_at_init`、`session_change_aborts_the_download` |
 | SRS_Dem_00001 | `Dem_Init` 按配置的事件表初始化状态字节，每个事件初始化为“本操作周期未测试、上次清除后未测试”（0x50）；未初始化时所有服务报告 `DEM_E_UNINIT`；`Dem_DeInit` 回到未初始化状态 | `init_marks_every_event_untested`、`services_before_init_report_uninit` |
 | SRS_Dem_00002 | 事件报告：FAILED 置位 testFailed、testFailedThisOperationCycle、pendingDTC、confirmedDTC、testFailedSinceLastClear 并清两个未测试位；PASSED 清 testFailed 和两个未测试位 | `failed_report_sets_failure_bits`、`passed_report_clears_test_failed`、`passed_report_of_healthy_event_clears_untested_bits` |
 | SRS_Dem_00003 | 操作周期：周期开始时清 testFailedThisOperationCycle 并重新置位 testNotCompletedThisOperationCycle，其余位保持 | `operation_cycle_clears_cycle_bits` |

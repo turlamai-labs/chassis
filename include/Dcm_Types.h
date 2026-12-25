@@ -59,6 +59,9 @@
 #define DCM_NRC_SECURITY_ACCESS_DENIED   (0x33U)
 #define DCM_NRC_INVALID_KEY              (0x35U)
 #define DCM_NRC_EXCEEDED_ATTEMPTS        (0x36U)
+#define DCM_NRC_UPLOAD_DOWNLOAD_NOT_ACCEPTED (0x70U)
+#define DCM_NRC_GENERAL_PROGRAMMING_FAILURE (0x72U)
+#define DCM_NRC_WRONG_BLOCK_SEQUENCE_COUNTER (0x73U)
 #define DCM_NRC_SERVICE_NOT_SUPPORTED_IN_SESSION (0x7EU)
 
 /** Control parameter of service 0x2F. */
@@ -173,6 +176,11 @@ typedef struct
     Dcm_ServiceHandlerType DcmHandler;  /* Handles the request. */
 } Dcm_ServiceRowType;
 
+/** Protection of every block of a download (DcmDownloadProtection). */
+#define DCM_DOWNLOAD_PROTECTION_NONE     (0U)  /* The block is written as it arrives. */
+#define DCM_DOWNLOAD_PROTECTION_CMAC     (1U)  /* A truncated AES-CMAC follows the data. */
+#define DCM_DOWNLOAD_PROTECTION_SIGNATURE (2U)  /* An ECDSA P-256 signature follows the data. */
+
 /** Complete configuration of the diagnostic manager. */
 typedef struct
 {
@@ -185,6 +193,9 @@ typedef struct
     uint16 DcmS3ServerMs;                /* Time without a request before the default session returns. */
     uint8 * DcmTxBuffer;                  /* Buffer for one response. */
     uint16 DcmTxBufferSize;              /* Capacity of the buffer in bytes. */
+    uint8 DcmDownloadProtection;         /* DCM_DOWNLOAD_PROTECTION_*: how every block of a download is protected. */
+    uint8 DcmDownloadMacLength;          /* Bytes of the AES-CMAC compared, 1 to 16, when the protection is CMAC. */
+    uint8 DcmDownloadKeyId;              /* Crypto key slot that verifies the blocks. */
     const Dcm_ProtocolRowType * DcmProtocolRows;
     const Dcm_SessionRowType * DcmSessionRows;
     const Dcm_SecurityRowType * DcmSecurityRows;
