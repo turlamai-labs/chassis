@@ -55,13 +55,16 @@
   (apply system* (vector->list cmd)))
 
 ;; Runs a command without showing its output; returns #t on a zero exit
-;; code and names the step on failure.
+;; code. On failure the step is named and its output is shown, because
+;; that is the only place the reason can come from.
 (define (run-quiet label cmd)
+  (define port (open-output-string))
   (define ok
-    (parameterize ([current-output-port (open-output-nowhere)]
-                   [current-error-port (open-output-nowhere)])
+    (parameterize ([current-output-port port]
+                   [current-error-port port])
       (apply system* (vector->list cmd))))
-  (unless ok (eprintf "~a failed\n" label))
+  (unless ok
+    (eprintf "~a failed:\n~a" label (get-output-string port)))
   ok)
 
 ;; The text of a file with the line ends of the platform removed, so that a
