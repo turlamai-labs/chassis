@@ -11,7 +11,7 @@ Chassis 是一套手写的车规基础软件栈，覆盖 CAN、LIN、以太网�
 ```
  应用层 / 复杂设备驱动（各项目自己写，不在本仓）
  ─────────────────────────────────────────────
- 服务层      Dcm  Dem  FiM  NvM  Fee  Crc  Det  WdgM
+ 服务层      Dcm  Dem  FiM  NvM  Fee  Crc  Det  WdgM  Crypto  SecOC  IdsM
  通信服务    Com  ComM  NM  CanTp  LinTp  J1939Tp  DoIP  SoAd  TcpIp
  接口层      PduR  CanIf  LinIf  EthIf  IoHwAb
  驱动层      Can  Lin  Eth  Fls  Spi  Adc  Port  Dio  Mcu  Gpt  Icu  Wdg
@@ -28,6 +28,7 @@ Chassis 是一套手写的车规基础软件栈，覆盖 CAN、LIN、以太网�
 include/       所有模块的对外头文件（<Module>.h）
 src/
   core/        与总线无关的服务：Crc、Det、NvM、Fee、Dcm、Dem
+  security/    信息安全服务：Crypto、SecOC、IdsM（按子目录分）
   bus/         Can、Lin、Eth 驱动及 CanIf、LinIf、EthIf、PduR、Com
   tp/          CanTp、LinTp、J1939Tp
   net/         TcpIp 适配、SoAd、DoIP
@@ -62,6 +63,16 @@ docs/          规范、架构、需求、路线
 `Fee`（`src/core/Fee/Fee.c`）在 Fls 之上模拟 EEPROM：区域分成等大扇区，每个扇区一个头页（标记、序列号、CRC）。一个块的一次写入是一条记录：头页（块号、长度、数据 CRC16、头 CRC8、状态字节）加按页对齐的数据，追加到活动扇区；同一块以最新记录为准，字节未变时不写。活动扇区放不下时回收：擦除下一扇区、复制所有有效记录、擦除其余扇区，序列号递增，所以磨损分散在扇区上。`Fee_Init` 扫描重建索引，断电不会丢数据：最坏情况是最后一次写未完成，该记录头校验失败而被忽略。`Fee_InvalidateBlock` 只清一个字节。Fee 的作业是同步完成的，这是与 AUTOSAR 的有意差别。
 
 `NvM`（`src/core/NvM/NvM.c`）把块映射到同号的 Fee 块（描述符的 `NvMNvramBlockIdentifier` 必须等于它在表中的位置加一，`NvM_Init` 校验这一点）：请求入队，`NvM_MainFunction` 执行（先写后读，各一个），状态经 `NvM_GetErrorStatus` 读取，作业结束调用配置的回调。数据完整性由 Fee 记录头里的 CRC 保证，NvM 不另存 CRC。描述符可指定一个冗余 Fee 块（写两份、读有效的那份）和初值（启动后从未写过且 Fee 无数据时复制）。FBL 复用 `Fls` 直接擦写应用区。
+
+## 密码服务（Crypto）
+
+`Crypto`（`src/security/Crypto/Crypto.c`）分两层：服务层管密钥槽和规则，引擎管算法。服务层只认一张引擎函数表（`Crypto_EngineType`，`include/Crypto_Types.h`）：AES-128-CBC、AES-CMAC、AES-128-GCM、SHA-256 三步（Init/Update/Finish）、HMAC-SHA-256、随机数，以及引擎工作区大小。`Crypto_Init` 绑定一张表，之后每个服务都走同样的几步：已初始化、槽里有密钥、密钥长度和用途位适合这次操作、引擎提供这个算法。引擎本身由平台移植层提供（硬件 HSM、软件库），主机参考实现在 `ports/host/Crypto_Sw.c`：纯 C 的 AES-128（FIPS-197）、SHA-256（FIPS 180-4）、CBC（SP 800-38A）、CMAC（RFC 4493）、GCM（NIST SP 800-38D）、HMAC（RFC 2104/4231）和 xorshift 随机数，常量表由 `tools` 之外的脚本生成，源文件不手抄。它是正确性与接口的参照，量产平台应换成带硬件保护的引擎。
+
+密钥模型：固定数量的密钥槽（`CRYPTO_KEY_SLOT_MAX`），每个槽保存密钥字节（最长 `CRYPTO_KEY_LENGTH_MAX`）和一条信息（是否占用、来源、用途位、长度、代数）。密钥有六个操作，名字与 `powertrain` 的 AP 侧实现相同：`Crypto_KeyImport`（导入）、`Crypto_KeyGenerate`（引擎随机数生成）、`Crypto_KeyCopy`（槽间复制，源槽须允许导出）、`Crypto_KeyExport`（导出，须允许导出）、`Crypto_KeyErase`（擦除）、`Crypto_KeyInfo`（查询）。用途位（`CRYPTO_KEY_USAGE_*`）决定密钥能做什么：加密、解密、MAC 生成、MAC 校验、导出、派生；每次操作按用途位检查，不是按算法检查，所以同一把密钥不能既做 MAC 又做加密，除非配置给了两个位。每次导入、生成、复制、擦除使槽的代数加一，代数在 `Crypto_DeInit` 后保留，上层可据此识别密钥被换过。密钥字节离开服务只有 `Crypto_KeyExport` 一条路，且擦除与退出时清零。`Crypto_KeyDerive` 是两仓共有的扩展：以 HMAC-SHA-256（主密钥，Info）的前 L 字节生成新密钥，主密钥须允许派生，派生出的密钥不得带导出位，目标槽须空闲。
+
+算法约定：CBC 和 GCM 的输入长度按块对齐或任意，IV 长度由调用方给出；CMAC 和 HMAC 的标签可以先截断再比较，比较是恒定时间的（逐字节异或累加，不短路），不符报 `CRYPTO_E_VERIFY_FAILED`，不告诉调用方在第几个字节不同；GCM 校验 16 字节标签，附加认证数据（AAD）参与校验。SHA-256 可一次计算，也可 `Crypto_HashStart`/`Crypto_HashUpdate`/`Crypto_HashFinish` 分段计算，同一时刻只运行一个分段哈希，第二个报 `CRYPTO_E_BUSY`。所有服务同步完成，引擎工作区是一块静态缓冲区（`CRYPTO_ENGINE_CONTEXT_SIZE`），运行时不分配内存。开发错误经 `Det` 报告，模块号 `CRYPTO_MODULE_ID`（0x0026）。
+
+两个仓库的接口约定相同，这是有意为之：`chassis` 的 CP 侧和 `powertrain` 的 AP 侧共享密钥槽模型、六个密钥操作、用途位取值、代数计数和引擎函数表，让一个应用在两边的密钥管理代码一致。差别只在返回类型（`chassis` 返回 `Std_ReturnType`，`powertrain` 按 AP 的约定）和配置形式（`chassis` 由 `casting` 生成 `Crypto_Cfg`，`powertrain` 读自己的配置）。
 
 ## 诊断（Dcm）
 

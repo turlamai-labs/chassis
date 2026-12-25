@@ -40,3 +40,5 @@ jobs:
           version: 'stable'
       - name: Check file headers and comments
         run: racket tools/check-headers.rkt .
+      - name: Check crypto constant tables
+        run: racket tools/crypto-tables.rkt

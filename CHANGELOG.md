@@ -9,6 +9,8 @@
 - 主机测试的 `Dcm_Cfg.c`、`Dcm_Cfg.h` 改为 `casting`（0.6.2）由 `test/config/dcm.rkt` 生成的输出，不再手写；生成命令写在 `dcm.rkt` 的头注释里。
 
 ### Added
+- `Crypto` 密码服务（`src/security/Crypto`）：服务层管密钥槽与规则，算法由可替换的引擎函数表提供（AES-128-CBC/CMAC/GCM、SHA-256 一次与分段、HMAC-SHA-256、随机数）；密钥槽的六个操作（导入、生成、复制、导出、擦除、查询）、用途位、恒定时间的截断标签比较、`Crypto_KeyDerive`（HMAC-SHA-256 派生）、代数计数；开发错误经 `Det` 报告。接口与 `powertrain` 的 AP 侧约定相同。主机参考引擎 `ports/host/Crypto_Sw.c`（纯 C，按 FIPS-197、FIPS 180-4、SP 800-38A、RFC 4493、RFC 4231、NIST GCM 向量测试），常量表由 `tools/crypto-tables.rkt` 重算核对并进入 CI。主机测试 `test_crypto.c`。
+
 
 - 存储链：`Fls` 驱动接口（读、写、比较、擦除、取消，作业结果）与主机参考实现 `Fls_Host.c`；`Fee`（扇区头、记录头含数据 CRC16、追加写、同值不写、满扇区回收、断电后扫描重建索引、失效与立即擦除）；`NvM`（每块一写一读的队列、`NvM_MainFunction`、冗余 Fee 块、初值、只读块、取消、失效、作业回调、开发错误）。主机测试 `test_mem.c`。
 
