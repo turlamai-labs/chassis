@@ -58,7 +58,11 @@ docs/          规范、架构、需求、路线
 
 接口层是 `EthIf`（`src/bus/EthIf/EthIf.c`，按 AUTOSAR SWS Eth Interface）：它保存每个控制器的运行模式（`ETHIF_CS_DOWN`/`ETHIF_CS_ACTIVE`）和发送状态（`ETHIF_TX_OFFLINE` 时丢弃用户的帧并释放缓冲区），把上层对模式、链路、物理地址和过滤的调用转给驱动，并按 EtherType 把收到的帧交给配置里的用户（`EthIf_RxDispatch` 表；IP 帧的用户是后续的 `TcpIp`），没有用户的 EtherType 直接丢弃。`ETHIF_VLAN_SUPPORT` 打开时，每个控制器可带一个 VLAN 标识：`EthIf_ProvideTxBuffer` 为标签在缓冲区末尾留出 4 字节，`EthIf_Transmit` 把 EtherType 和负载后移、在源地址后插入 0x8100 标签；接收方向标签标识须等于本控制器的标识，接口层把标签从驱动缓冲区里就地移除后再交给用户，标识不符的帧丢弃并报 `ETHIF_E_INVALID_VLAN`。
 
-后续：`TcpIp`（AUTOSAR SWS，引擎接 lwIP）、`SoAd`、`DoIP`（ISO 13400-2 服务端）、按 TC8 用例组织的测试、gPTP 与以太网网络管理。
+`TcpIp`（`src/bus/TcpIp/TcpIp.c`，按 AUTOSAR SWS TcpIp）把套接字交给 `SoAd`，协议栈本身做成可插拔的引擎（`TcpIp_EngineType`，对应 SWS 里的 TCP/IP Stack adaptation 边界）：引擎拥有套接字、从 `EthIf` 取帧（引擎就是以太网配置里 IP EtherType 的用户），在 `TcpIp_MainFunction` 里上报事件，`TcpIp` 把引擎句柄映射成套接字标识再转给 `SoAd`。量产引擎接 lwIP；主机参考引擎是 `ports/host/TcpIp_Loopback.c`（内存里的套接字，事件在下一次 `TcpIp_MainFunction` 上报，测试侧用 `TcpIp_Loop_Tester*` 连接、收发和关闭）。`TcpIp` 提供的服务：`Init`、`IpConfig`（静态地址）、`GetState`、`GetLocalAddr`、`Socket`/`Bind`/`Listen`/`Connect`/`JoinMulticast`/`Send`/`SendTo`/`Close`，接收数据只推送（`SoAd_TcpIpRxIndication`），没有接收服务；发送时对端地址取自连接或最近一次收到的来源，UDP 的应答因此回到发送方。
+
+`SoAd`（`src/bus/SoAd/SoAd.c`，按 AUTOSAR SWS SoAd）按套接字连接组配置：一组有协议、地址族、本地端口、远端地址和接收/发送确认回调；TCP 服务组持有一个监听套接字和若干条已接受的连接，每条连接是一个 `SoAd_SwConnIdType`，监听的是组内第一条，接受到的连接依次占用后面的；客户端组或 UDP 组只持有一条。用户用 `SoAd_IfTransmit`/`SoAd_TpTransmit` 在连接上发送，接收走组回调，远端地址用 `SoAd_GetRemoteAddr` 读。`SoAd` 不做分段，分段由调用方负责，和走 CanTp 时一样。
+
+后续：`DoIP`（ISO 13400-2 服务端）、按 TC8 用例组织的测试、gPTP 与以太网网络管理。
 ## 事件存储（Dem）
 
 `Dem`（`src/core/Dem/Dem.c`）为配置表里的每个事件（`Dem_EventType`，一个 DTC）保存一个 ISO 14229-1 的状态字节。状态只由四件事驱动：事件报告（`Dem_SetEventStatus`，FAILED 置位失败位与 pending/confirmed，PASSED 清 testFailed）、操作周期开始（`Dem_OperationCycleStart`，忘掉上周期失败、标记本周期未测试）、清除 DTC（`Dem_ClearDTC`，0xFFFFFF 全清，否则按组匹配）、初始化（`Dem_Init` 置 0x50）。读取接口是 `Dem_GetDTCStatusAvailability`、`Dem_GetNumberOfDTCByStatusMask` 与 `Dem_GetDTCByStatusMask`，`Dcm` 的 0x19 与 0x14 直接建立在它们之上。`Dem` 不决定事件是否失败，判定在应用或 `FiM` 里；它只记录结果。持久化（NvM 里的冻结帧）在 `NvM` 之后接入。
