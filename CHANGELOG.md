@@ -9,6 +9,8 @@
 - 主机测试的 `Dcm_Cfg.c`、`Dcm_Cfg.h` 改为 `casting`（0.6.2）由 `test/config/dcm.rkt` 生成的输出，不再手写；生成命令写在 `dcm.rkt` 的头注释里。
 
 ### Added
+- `Fbl_Prog`（`src/boot/Fbl/Fbl_Prog.c`）：FBL 的编程侧，实现 `Dcm_Cbk.h` 的三个下载回调（下载只落在目标槽内、从擦除块开始，经 `Fls` 擦除与写入，块必须紧跟已写字节，退出要求宣布的字节全部写完）和两个编程例程：0xFF01 编程依赖检查交给项目回调，0xFF02 存储检查对目标槽运行 `Fbl_VerifyImage` 并应答 1 字节结果，通过后把镜像的安全版本经项目回调持久化为防回滚计数。`Fbl_GetSlotRange`、`Fbl_GetSecurityVersion` 新增。主机测试 `test_fbl.c`。
+### Added
 - `Dcm` 安全下载（0x34 请求下载、0x36 传输数据、0x37 请求传输退出）：范围检查与擦除、写入、结束三个动作由 `Dcm_Cbk.h` 的回调交给项目；每个 0x36 块带保护字段，配置 `DcmDownloadProtection` 选 `NONE`、`CMAC`（长度 1..16，默认 8）或 `SIGNATURE`（64 字节 ECDSA），保护对象是 SHA-256(4 字节大端地址 ‖ 块序号 ‖ 数据)，校验失败回 0x33 且不写入；最大块长度由最小的物理协议行接收缓冲算出；会话切换终止下载。主机测试 `test_dcm.c` 含“签名下载后 `Fbl_VerifyImage` 通过”的端到端用例。配置项由 `casting` 0.13.0 生成。
 - `FBL` 引导加载程序（`src/boot/Fbl`）：应用镜像 = 64 字节头 + 负载 + 64 字节 ECDSA P-256 签名（r‖s），签名覆盖 SHA-256(头‖负载)；`Fbl_Init` 校验槽配置，`Fbl_VerifyImage` 先查头（魔数、格式版本、长度在槽内、完整标志、安全版本不低于项目回调给出的最小版本）再分块哈希并经 `Crypto_EcdsaVerify` 验签，结果记在槽里（`Fbl_GetImageState`、`Fbl_GetVerifyResult`），`Fbl_StartApplication` 只启动验证通过的槽，第一个槽损坏时回退到第二个槽。镜像格式见 `docs/architecture.md`。主机测试 `test_fbl.c`。
 - `Crypto` 的 ECDSA P-256（`Crypto_EcdsaSign`、`Crypto_EcdsaVerify`，SID 0x13/0x14）：私钥 32 字节、公钥 64 字节（x‖y）、签名 64 字节（r‖s），用途位 `CRYPTO_KEY_USAGE_SIGNATURE_GENERATE`/`CRYPTO_KEY_USAGE_SIGNATURE_VERIFY`，验签失败报告 `CRYPTO_E_VERIFY_FAILED`。主机参考引擎 `ports/host/Crypto_Sw_P256.c`（Montgomery 域乘法、Jacobian 坐标、Fermat 求逆、nonce 取自 `Crypto_Sw_Random`），按 RFC 6979 A.2.5 的向量测试。

@@ -374,6 +374,66 @@ Fbl_VerifyResultType Fbl_GetVerifyResult(uint8 SlotId)
 }
 
 /**
+ * @brief Return the flash range of one slot.
+ * @serviceId 0x06
+ * @srs SRS_Fbl_00001
+ */
+Std_ReturnType Fbl_GetSlotRange(uint8 SlotId, Fls_AddressType * BaseAddressPtr, Fls_LengthType * SizePtr)
+{
+    Std_ReturnType result;
+
+    if ((Fbl_Config == NULL_PTR) || (SlotId >= Fbl_Config->FblSlotCount))
+    {
+        result = E_NOT_OK;
+    }
+    else if ((BaseAddressPtr == NULL_PTR) || (SizePtr == NULL_PTR))
+    {
+        result = E_NOT_OK;
+    }
+    else
+    {
+        *BaseAddressPtr = Fbl_Config->FblSlots[SlotId].FblBaseAddress;
+        *SizePtr = Fbl_Config->FblSlots[SlotId].FblSize;
+        result = E_OK;
+    }
+    return result;
+}
+
+/**
+ * @brief Return the security version of the verified image of one slot.
+ * @description Only a slot that is FBL_IMAGE_VALID has a version the
+ *   signature covers; every other state returns E_NOT_OK.
+ * @serviceId 0x07
+ * @srs SRS_Fbl_00004
+ */
+Std_ReturnType Fbl_GetSecurityVersion(uint8 SlotId, uint32 * VersionPtr)
+{
+    Std_ReturnType result;
+    uint8 header[FBL_HEADER_SIZE];
+    const Fbl_SlotType * slot;
+
+    if ((Fbl_Config == NULL_PTR) || (SlotId >= Fbl_Config->FblSlotCount) || (VersionPtr == NULL_PTR)
+        || (Fbl_States[SlotId] != (uint8)FBL_IMAGE_VALID))
+    {
+        result = E_NOT_OK;
+    }
+    else
+    {
+        slot = &Fbl_Config->FblSlots[SlotId];
+        if (Fbl_ReadChunk(slot->FblBaseAddress, header, FBL_HEADER_SIZE) != E_OK)
+        {
+            result = E_NOT_OK;
+        }
+        else
+        {
+            *VersionPtr = Fbl_Get32(&header[FBL_OFFSET_SECURITY_VERSION]);
+            result = E_OK;
+        }
+    }
+    return result;
+}
+
+/**
  * @brief Start the application of one verified slot.
  * @serviceId 0x05
  * @srs SRS_Fbl_00005

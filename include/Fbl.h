@@ -90,5 +90,26 @@ Fbl_VerifyResultType Fbl_GetVerifyResult(uint8 SlotId);
  * @return E_OK when the callback returned after a successful handover, E_NOT_OK when the image is not valid or the start failed.
  */
 Std_ReturnType Fbl_StartApplication(uint8 SlotId);
+/**
+ * @brief Return the flash range of one slot.
+ * @serviceId 0x06
+ * @srs SRS_Fbl_00001
+ * @param[in] SlotId Index of the slot in FblSlots.
+ * @param[out] BaseAddressPtr Receives the first flash address of the slot.
+ * @param[out] SizePtr Receives the size of the slot in bytes.
+ * @return E_OK when the slot exists, E_NOT_OK for a wrong slot id or before Fbl_Init.
+ */
+Std_ReturnType Fbl_GetSlotRange(uint8 SlotId, Fls_AddressType * BaseAddressPtr, Fls_LengthType * SizePtr);
+/**
+ * @brief Return the security version of the verified image of one slot.
+ * @description Only a slot that is FBL_IMAGE_VALID has a version the
+ *   signature covers; every other state returns E_NOT_OK.
+ * @serviceId 0x07
+ * @srs SRS_Fbl_00004
+ * @param[in] SlotId Index of the slot in FblSlots.
+ * @param[out] VersionPtr Receives the security version from the image header.
+ * @return E_OK when the image of the slot is valid, E_NOT_OK otherwise.
+ */
+Std_ReturnType Fbl_GetSecurityVersion(uint8 SlotId, uint32 * VersionPtr);
 
 #endif /* FBL_H */
