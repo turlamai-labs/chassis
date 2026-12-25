@@ -379,8 +379,8 @@ static Std_ReturnType Fee_CollectGarbage(void)
         offset += FEE_VIRTUAL_PAGE_SIZE;
         for (i = 0U; i < Index[b].Length; i += FEE_VIRTUAL_PAGE_SIZE)
         {
-            const uint16 chunk = (uint16)(((Index[b].Length - i) > FEE_VIRTUAL_PAGE_SIZE)
-                                          ? FEE_VIRTUAL_PAGE_SIZE : (Index[b].Length - i));
+            const uint16 rest = (uint16)(Index[b].Length - i);
+            const uint16 chunk = (uint16)((rest > FEE_VIRTUAL_PAGE_SIZE) ? FEE_VIRTUAL_PAGE_SIZE : rest);
             if (Fls_Read(source + FEE_VIRTUAL_PAGE_SIZE + i, Page, chunk) != E_OK)
             {
                 return E_NOT_OK;

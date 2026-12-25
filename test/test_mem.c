@@ -354,6 +354,27 @@ TEST_CASE(nvm_cancel_jobs_and_invalidate)
     CHECK(statusOf(NVM_BLOCK_COUNTERS) == NVM_REQ_OK);
 }
 
+TEST_CASE(nvm_init_refuses_identifiers_out_of_order)
+{
+    NvM_ConfigType config = NvM_Configuration;
+    NvM_BlockDescriptorType blocks[NVM_BLOCK_COUNT];
+    uint8 i;
+    for (i = 0U; i < NVM_BLOCK_COUNT; i++)
+    {
+        blocks[i] = NvM_Configuration.NvMBlocks[i];
+    }
+    blocks[1U].NvMNvramBlockIdentifier = 9U;
+    config.NvMBlocks = blocks;
+    CHECK(NvM_Init(&config) == E_NOT_OK);
+    {
+        Det_ErrorType error;
+        CHECK(Det_GetLastError(&error) == E_OK);
+        CHECK(error.ErrorId == NVM_E_INIT_FAILED);
+    }
+    /* A write is refused until a consistent configuration is installed. */
+    CHECK(NvM_WriteBlock(NVM_BLOCK_COUNTERS, NULL) == E_NOT_OK);
+}
+
 TEST_CASE(nvm_services_before_init_report_uninit)
 {
     NvM_RequestResultType result = NVM_REQ_OK;
@@ -393,5 +414,6 @@ TEST_LIST(Mem,
     TEST_ENTRY(nvm_redundant_block_covers_a_corrupted_copy),
     TEST_ENTRY(nvm_read_only_block_refuses_writes),
     TEST_ENTRY(nvm_cancel_jobs_and_invalidate),
-    TEST_ENTRY(nvm_services_before_init_report_uninit))
+    TEST_ENTRY(nvm_services_before_init_report_uninit),
+    TEST_ENTRY(nvm_init_refuses_identifiers_out_of_order))
 ;

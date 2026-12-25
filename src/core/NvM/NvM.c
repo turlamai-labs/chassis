@@ -213,7 +213,8 @@ Std_ReturnType NvM_Init(const NvM_ConfigType * ConfigPtr)
     }
     for (i = 0U; i < ConfigPtr->NvMBlockCount; i++)
     {
-        if ((ConfigPtr->NvMBlocks[i].NvMNvramBlockDataAddress == NULL) && (ConfigPtr->NvMBlocks[i].NvMInitData != NULL))
+        if (((uint16)ConfigPtr->NvMBlocks[i].NvMNvramBlockIdentifier != (i + 1U))
+            || ((ConfigPtr->NvMBlocks[i].NvMNvramBlockDataAddress == NULL) && (ConfigPtr->NvMBlocks[i].NvMInitData != NULL)))
         {
             NvM_ReportError(NVM_SID_INIT, NVM_E_INIT_FAILED);
             return E_NOT_OK;

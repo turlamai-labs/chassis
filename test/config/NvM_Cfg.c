@@ -27,9 +27,9 @@ static const uint8 InitialCounters[8] = {0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U};
 
 static const NvM_BlockDescriptorType NvMBlocks[NVM_BLOCK_COUNT] =
 {
-    { 16U, Calibration, NULL,          STD_ON,  0U },
-    {  8U, Counters,    InitialCounters, STD_ON,  FEE_BLOCK_COUNTERS_COPY },
-    { 100U, Settings,   NULL,          STD_OFF, 0U }
+    { 1U, 16U, Calibration, NULL,          STD_ON,  0U },
+    { 2U,  8U, Counters,    InitialCounters, STD_ON,  FEE_BLOCK_COUNTERS_COPY },
+    { 3U, 100U, Settings,   NULL,          STD_OFF, 0U }
 };
 
 

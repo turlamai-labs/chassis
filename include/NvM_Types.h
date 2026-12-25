@@ -42,6 +42,8 @@ typedef enum
 /** What one block of the NVRAM manager holds. */
 typedef struct
 {
+    /** Block identifier given to the application; it equals the position of the descriptor plus one and names the Fee block. */
+    uint8 NvMNvramBlockIdentifier;
     /** Bytes of the block; the Fee block with the same number must hold at least as many bytes. */
     uint16 NvMBlockLength;
     /** Permanent RAM block of the application; may be NULL_PTR when the application always gives the buffer. */
