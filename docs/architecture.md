@@ -216,6 +216,38 @@ FBL 是独立的应用，复用本仓的 Can、CanIf、PduR、CanTp、Fls、Crc�
 主机测试 `test/test_cannm.c`（16 个用例）在主测试程序里，用测试自定义的 CanIf/PduR 表驱动真实的 `CanIf`、`PduR` 和主机 CAN 驱动。
 
 
+## 看门狗管理（WdgM）
+
+`WdgM`（`src/core/WdgM/WdgM.c`，按 AUTOSAR SWS WdgM 的子集）监控软件是否按预期的节奏运行，并把结果交给看门狗：`WdgM_MainFunction` 每个节拍调用一次，正常时触发看门狗（端口 `WdgM_WdgTrigger`），否则停止触发，控制器被外部或内部看门狗复位。
+
+被监控的对象是**被监控实体（SE）**，每个 SE 配置：标识、是否启用存活监控、每个参考周期期望的存活指示数、最小/最大余量、参考周期（以节拍计）、检查点个数。任务在固定的位置调用 `WdgM_CheckpointReached(seId, checkpointId)` 报告存活；管理器按参考周期统计指示数，落在 [期望 − 最小余量, 期望 + 最大余量] 之外即为 INCORRECT，落在之内为 CORRECT；关闭了存活监控的 SE 永远 CORRECT。
+
+全局状态与截止时间：
+
+- 每个参考周期结束时评估所有 SE：全部 CORRECT → 全局状态 OK，截止时间恢复为 `WdgMSupervisionDeadlineInitial`；任一 INCORRECT → 全局状态 FAILED，截止时间减去该 SE 的参考周期。
+- 截止时间以节拍计，每节拍减一；降到零 → 全局状态 EXPIRED，调用配置的 `WdgMExpiredNotification`，随后不再触发看门狗（复位 imminent）。
+- 关闭了存活监控的 SE 用 `WdgM_UpdateDeadline(seId)` 显式确认：调用把截止时间恢复为初值，这类 SE 不参与周期评估。
+
+模式（`WdgM_SetMode`，`WdgM_GetMode` 读回；设置时调用端口 `WdgM_WdgSetMode`，端口拒绝则保持原模式并返回 E_NOT_OK）：
+
+- **RESET**：正常监控，按上述规则触发。
+- **SUSPEND**：只触发不监控（刷写、长时间初始化），检查点被接受但不计数。
+- **OFF**：什么都不做，不触发。
+
+切换到 RESET 或 SUSPEND 时监控重新开始：计数器清零，全局状态置 OK，截止时间恢复初值。当前模式已是目标模式报告 `WDGM_E_MODE_ALREADY_SET`。
+
+服务：`WdgM_GetGlobalState` 读全局状态（OK/FAILED/EXPIRED）；`WdgM_DeInit` 把看门狗切到 OFF 并置为未初始化。开发错误：`WDGM_E_UNINIT`、`WDGM_E_PARAM_SE`、`WDGM_E_PARAM_CHECKPOINT`、`WDGM_E_PARAM_POINTER`、`WDGM_E_PARAM_MODE`、`WDGM_E_MODE_ALREADY_SET`、`WDGM_E_INIT_FAILED`。`WdgM_Init` 检查配置（SE 标识等于下标、参考周期不为零、最小余量不超过期望、最小余量不超过最大余量、检查点数不为零、截止时间初值不为零、实体数非零且不超过上限、初始模式在枚举内），不合法报告 `WDGM_E_INIT_FAILED` 并保持未初始化。看门狗本身（触发、模式）由项目的驱动实现，`ports/host/WdgM_Host.c` 是主机参考实现；`test/config/WdgM_Cfg.*` 是手写样板，casting 的 WdgM 表另立。本模块不做外部看门狗窗口与 WdgIf 的拆分：两个端口函数已覆盖。
+
+主机测试 `test/test_wdgm.c`（12 个用例）：两个 SE——应用任务期望每 10 节拍 100 个检查点（余量 20/30），手工确认的 SE 关闭存活监控；覆盖存活监控边界、FAILED/EXPIRED 与截止时间递减、恢复、SUSPEND/OFF、端口拒绝模式、配置检查与 DeInit。
+
+## 功能抑制（FiM）
+
+`FiM`（`src/core/FiM/FiM.c`，按 AUTOSAR SWS FiM 的子集）让功能在故障时停止运行：每个**功能**配置标识和若干条到 Dem 事件的链接，每条链接带一个**抑制掩码**（`Dem_Types.h` 的事件状态位）。`FiM_MainFunction` 逐个功能读链接事件的 `Dem_GetEventStatus`，任一事件的状态位与掩码有交集 → 功能 INHIBITED，否则 RELEASED；状态变化时调用配置的 `FiMNotification(functionId, state)`（可为 NULL）。应用在运行功能前用 `FiM_GetFunctionInhibitionStatus` 查询。读不到事件状态（Dem 未初始化）视为 INHIBITED——安全侧——并报告 `FIM_E_EVENT_STATUS`。
+
+状态只在主函数里更新；`FiM_Init` 后各功能为 RELEASED，直到第一次主函数。`FiM_Init` 要求 Dem 已初始化：它用 Dem 的应答验证每条链接的事件存在，并检查标识等于下标、事件数不为零、事件表非空、掩码不为零、功能数非零且不超过上限；不合法报告 `FIM_E_INIT_FAILED` 并保持未初始化。`FiM_DeInit` 后报告 `FIM_E_UNINIT`。`test/config/FiM_Cfg.*` 是手写样板，casting 的 FiM 表另立。本模块不做 FiM 的预配置抑制（`FiM_InhibitFunction`）：目前只支持由事件状态决定的抑制。
+
+主机测试 `test/test_fim.c`（8 个用例）用真实的 `Dem` 与 `test/config/Dem_Cfg.h` 的三个事件：牵引力控制看开路传感器的 testFailed/pending，舒适功能看欠压的 testFailedThisOperationCycle，高边输出看短路的 confirmed；覆盖一次通知、状态位匹配、事件读不到、参数与配置检查、DeInit。
+
 ## 配置工具
 
 `casting` 读取一份文本形式的 ECU 配置，校验后生成每个模块的 `<Module>_Cfg.h` 和 `<Module>_Cfg.c`。配置的参数名、类型和取值范围由本仓各模块头文件中的说明约定，`casting` 的模式定义与之对应。两个仓库版本对应关系记录在各自的 CHANGELOG 里。

@@ -367,3 +367,19 @@
 #ifdef CANNM_STOP_SEC_CODE
 #undef CANNM_STOP_SEC_CODE
 #endif
+
+#ifdef WDGM_START_SEC_CODE
+#undef WDGM_START_SEC_CODE
+#endif
+
+#ifdef WDGM_STOP_SEC_CODE
+#undef WDGM_STOP_SEC_CODE
+#endif
+
+#ifdef FIM_START_SEC_CODE
+#undef FIM_START_SEC_CODE
+#endif
+
+#ifdef FIM_STOP_SEC_CODE
+#undef FIM_STOP_SEC_CODE
+#endif
