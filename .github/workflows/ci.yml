@@ -40,5 +40,26 @@ jobs:
           version: 'stable'
       - name: Check file headers and comments
         run: racket tools/check-headers.rkt .
+
+  # The host tests are built once more against a configuration generated
+  # by the main branch of casting, so that a change on either side that
+  # breaks the agreement between the two repositories is caught here.
+  joint-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out casting
+        uses: actions/checkout@v4
+        with:
+          repository: turlamai/casting
+          ref: main
+          token: ${{ secrets.CROSS_REPO_READ_TOKEN }}
+          path: casting
+          persist-credentials: false
+      - uses: Bogdanp/setup-racket@v1.16
+        with:
+          version: 'stable'
+      - name: Build and test with the generated configuration
+        run: racket tools/joint-build.rkt casting=${{ github.workspace }}/casting
       - name: Check crypto constant tables
         run: racket tools/crypto-tables.rkt

@@ -6,7 +6,10 @@
 
 ### Changed
 
-- 主机测试的 `Dcm_Cfg.c`、`Dcm_Cfg.h` 改为 `casting`（0.6.2）由 `test/config/dcm.rkt` 生成的输出，不再手写；生成命令写在 `dcm.rkt` 的头注释里。
+- 主机测试的整套配置（`Can`、`CanIf`、`CanTp`、`PduR`、`Dcm`、`Dem`、`Fls`、`Fee`、`NvM`、`Crypto`、`SecOC`、`IdsM`）改为 `casting` 由 `test/config/chassis-test.rkt` 生成的输出，不再手写；`dcm.rkt`、`dem.rkt` 并入这一个文件。配置点名的 RAM 块、任务回调和反应回调改由 `test/stubs/NvM_Test_Cbk.[ch]`、`test/stubs/IdsM_Test_Cbk.h` 声明，`test_mem.c`、`test_idsm.c` 改用生成的名字（`IDSM_BUS_OFF_RULE_STORM` 等）。`tools/joint-build.rkt` 改为重新生成、与入库文件逐一比对、再用生成结果构建和测试；CI 新增 `joint-build` 作业（需要 `casting` 的只读令牌 `CROSS_REPO_READ_TOKEN`）。
+- `Dem` 清状态位时在字节宽度内取反（`DEM_WITHOUT`），消除 MSVC 的截断警告 C4310。
+- MSVC 下主机测试定义 `_CRT_SECURE_NO_WARNINGS`。
+- 主机测试的 `Dcm_Cfg.c`、`Dcm_Cfg.h` 改为 `casting`（0.6.2）由 `test/config/dcm.rkt` 生成的输出，不再手写（该文件现已并入 `chassis-test.rkt`）。
 
 ### Added
 - `Dcm` 身份认证（0x29）：0x01 验证测试者证书并回答随机挑战，0x03 验证对挑战的签名后授予 `DcmAuthLevel`，0x00 取消认证；挑战只能用一次，证明失败累计到 `DcmSecurityAttemptsMax` 后锁定。配置 `DcmAuthCaKeyId`、`DcmAuthTesterKeyId`、`DcmAuthLevel` 由 `casting` 0.14.0 生成，时间来自新回调 `Dcm_Cbk_GetTime`。

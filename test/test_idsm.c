@@ -108,7 +108,7 @@ TEST_CASE(bus_off_storm_raises_an_event_per_limit)
     Can_Host_ForceBusOff(CANIF_CONTROLLER_CANC);
     CHECK(IdsM_GetLastEvent(&event) == E_NOT_OK);
     Can_Host_ForceBusOff(CANIF_CONTROLLER_CANC);
-    expect_event(IDSM_EVENT_BUS_OFF, IDSM_RULE_BUSOFF_CANC, CANIF_CONTROLLER_CANC, 3U);
+    expect_event(IDSM_EVENT_BUS_OFF, IDSM_BUS_OFF_RULE_STORM, CANIF_CONTROLLER_CANC, 3U);
     /* The window restarted: two more bus-offs are below the limit again. */
     Can_Host_ForceBusOff(CANIF_CONTROLLER_CANC);
     Can_Host_ForceBusOff(CANIF_CONTROLLER_CANC);
@@ -132,7 +132,7 @@ TEST_CASE(unexpected_frames_carry_the_identifier)
     CHECK(EventCount == 0U);
     Can_Host_InjectRx(CANIF_CONTROLLER_CANC, CAN_HRH_DIAG, UNEXPECTED_ID + 1U, request, 4U);
     /* The event tells the identifier of the frame that completed the limit. */
-    expect_event(IDSM_EVENT_UNEXPECTED_FRAME, IDSM_RULE_UNEXPECTED_CANC, UNEXPECTED_ID + 1U, 2U);
+    expect_event(IDSM_EVENT_UNEXPECTED_FRAME, IDSM_UNEXPECTED_FRAME_RULE_STRAY, UNEXPECTED_ID + 1U, 2U);
 }
 
 TEST_CASE(frames_of_a_pdu_raise_a_rate_event)
@@ -154,7 +154,7 @@ TEST_CASE(frames_of_a_pdu_raise_a_rate_event)
     }
     CHECK(EventCount == 0U);
     Can_Host_InjectRx(CANIF_CONTROLLER_CANC, CAN_HRH_DIAG, RX_PHYSICAL, request, 4U);
-    expect_event(IDSM_EVENT_RATE_EXCEEDED, IDSM_RULE_RATE_DIAG_REQUEST, CANIF_RX_PDU_DIAG_REQUEST_PHYSICAL, 4U);
+    expect_event(IDSM_EVENT_RATE_EXCEEDED, IDSM_RATE_RULE_DIAG_REQUEST, CANIF_RX_PDU_DIAG_REQUEST_PHYSICAL, 4U);
 }
 
 TEST_CASE(rejected_keys_raise_an_event_and_accepted_keys_do_not_count)
@@ -165,7 +165,7 @@ TEST_CASE(rejected_keys_raise_an_event_and_accepted_keys_do_not_count)
     IdsM_SecurityAccess(2U, STD_FALSE);
     CHECK(EventCount == 0U);
     IdsM_SecurityAccess(1U, STD_FALSE);
-    expect_event(IDSM_EVENT_SECURITY_ACCESS, IDSM_RULE_SECURITY_LEVEL_1, 1U, 2U);
+    expect_event(IDSM_EVENT_SECURITY_ACCESS, IDSM_SECURITY_ACCESS_RULE_LEVEL_1, 1U, 2U);
 }
 
 TEST_CASE(rejected_secured_pdus_raise_an_event)
@@ -177,7 +177,7 @@ TEST_CASE(rejected_secured_pdus_raise_an_event)
     CHECK(EventCount == 0U);
     IdsM_SecOCResult(0U, (uint8)SECOC_VERIFICATION_FAILED);
     IdsM_SecOCResult(0U, (uint8)SECOC_VERIFICATION_FAILED);
-    expect_event(IDSM_EVENT_SECOC_FAILURE, IDSM_RULE_SECOC_SENSOR, 0U, 3U);
+    expect_event(IDSM_EVENT_SECOC_FAILURE, IDSM_SECOC_RULE_SENSOR, 0U, 3U);
 }
 
 TEST_CASE(sensors_are_ignored_before_init)

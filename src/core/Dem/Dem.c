@@ -57,6 +57,9 @@
 #define DEM_STATUS_CYCLE_FORGOTTEN          (DEM_STATUS_TEST_FAILED_THIS_OPERATION_CYCLE)
 #define DEM_STATUS_CYCLE_UNTESTED           (DEM_STATUS_TEST_NOT_COMPLETED_THIS_OPERATION_CYCLE)
 
+/* The mask that clears `bits` of a status byte; the complement is taken in the width of the byte. */
+#define DEM_WITHOUT(bits)                    ((uint8)(0xFFU ^ (uint8)(bits)))
+
 /** The configuration of the last Dem_Init; NULL_PTR before it. */
 static const Dem_ConfigType * Dem_Config = NULL_PTR;
 
@@ -184,11 +187,11 @@ Std_ReturnType Dem_SetEventStatus(Dem_EventIdType EventId, uint8 EventStatus)
         if (EventStatus == DEM_EVENT_STATUS_FAILED)
         {
             Dem_StatusBytes[EventId] |= DEM_STATUS_FAILED_BITS;
-            Dem_StatusBytes[EventId] &= (uint8)~DEM_STATUS_UNTESTED;
+            Dem_StatusBytes[EventId] &= DEM_WITHOUT(DEM_STATUS_UNTESTED);
         }
         else if (EventStatus == DEM_EVENT_STATUS_PASSED)
         {
-            Dem_StatusBytes[EventId] &= (uint8)~(DEM_STATUS_TEST_FAILED | DEM_STATUS_UNTESTED);
+            Dem_StatusBytes[EventId] &= DEM_WITHOUT(DEM_STATUS_TEST_FAILED | DEM_STATUS_UNTESTED);
         }
         else
         {
@@ -258,7 +261,7 @@ Std_ReturnType Dem_OperationCycleStart(uint8 Cycle)
     {
         for (eventId = 0U; eventId < DEM_EVENT_COUNT; eventId++)
         {
-            Dem_StatusBytes[eventId] &= (uint8)~DEM_STATUS_CYCLE_FORGOTTEN;
+            Dem_StatusBytes[eventId] &= DEM_WITHOUT(DEM_STATUS_CYCLE_FORGOTTEN);
             Dem_StatusBytes[eventId] |= DEM_STATUS_CYCLE_UNTESTED;
         }
     }
