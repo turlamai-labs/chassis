@@ -48,6 +48,8 @@
 #define CRYPTO_SID_HMAC_SHA256              (0x10U)
 #define CRYPTO_SID_KEY_DERIVE               (0x11U)
 #define CRYPTO_SID_RANDOM_GENERATE          (0x12U)
+#define CRYPTO_SID_ECDSA_SIGN               (0x13U)
+#define CRYPTO_SID_ECDSA_VERIFY             (0x14U)
 
 /* The key slots. Generation counters live in the module and survive Crypto_DeInit. */
 static Crypto_KeySlotType Crypto_Slots[CRYPTO_KEY_SLOT_MAX];
@@ -890,6 +892,65 @@ Std_ReturnType Crypto_RandomGenerate(uint8 * Output, uint16 Length)
     if (result != E_OK)
     {
         Crypto_ReportError(CRYPTO_SID_RANDOM_GENERATE, CRYPTO_E_ENGINE_FAILED);
+        result = E_NOT_OK;
+    }
+    return result;
+}
+
+Std_ReturnType Crypto_EcdsaSign(uint8 KeyId, const uint8 Digest[CRYPTO_SHA256_DIGEST_SIZE],
+                                uint8 Signature[CRYPTO_ECDSA_SIGNATURE_LENGTH])
+{
+    Std_ReturnType result;
+
+    if (Crypto_CheckKey(CRYPTO_SID_ECDSA_SIGN, KeyId, CRYPTO_KEY_USAGE_SIGNATURE_GENERATE,
+                       CRYPTO_ECDSA_PRIVATE_KEY_LENGTH) != E_OK)
+    {
+        return E_NOT_OK;
+    }
+    if ((Digest == NULL_PTR) || (Signature == NULL_PTR))
+    {
+        Crypto_ReportError(CRYPTO_SID_ECDSA_SIGN, CRYPTO_E_PARAM_POINTER);
+        return E_NOT_OK;
+    }
+    if (Crypto_Engine->EcdsaSign == NULL_PTR)
+    {
+        Crypto_ReportError(CRYPTO_SID_ECDSA_SIGN, CRYPTO_E_NOT_SUPPORTED);
+        return E_NOT_OK;
+    }
+    result = Crypto_Engine->EcdsaSign(Crypto_Slots[KeyId].Key, Digest, Signature);
+    if (result != E_OK)
+    {
+        Crypto_ReportError(CRYPTO_SID_ECDSA_SIGN, CRYPTO_E_ENGINE_FAILED);
+        result = E_NOT_OK;
+    }
+    return result;
+}
+
+Std_ReturnType Crypto_EcdsaVerify(uint8 KeyId, const uint8 Digest[CRYPTO_SHA256_DIGEST_SIZE],
+                                  const uint8 Signature[CRYPTO_ECDSA_SIGNATURE_LENGTH])
+{
+    Std_ReturnType result;
+
+    if (Crypto_CheckKey(CRYPTO_SID_ECDSA_VERIFY, KeyId, CRYPTO_KEY_USAGE_SIGNATURE_VERIFY,
+                        CRYPTO_ECDSA_PUBLIC_KEY_LENGTH) != E_OK)
+    {
+        return E_NOT_OK;
+    }
+    if ((Digest == NULL_PTR) || (Signature == NULL_PTR))
+    {
+        Crypto_ReportError(CRYPTO_SID_ECDSA_VERIFY, CRYPTO_E_PARAM_POINTER);
+        return E_NOT_OK;
+    }
+    if (Crypto_Engine->EcdsaVerify == NULL_PTR)
+    {
+        Crypto_ReportError(CRYPTO_SID_ECDSA_VERIFY, CRYPTO_E_NOT_SUPPORTED);
+        return E_NOT_OK;
+    }
+    result = Crypto_Engine->EcdsaVerify(Crypto_Slots[KeyId].Key, Digest, Signature);
+    if (result != E_OK)
+    {
+        /* The engine reports a wrong signature and a key outside the curve the same way. */
+        Crypto_ReportError(CRYPTO_SID_ECDSA_VERIFY, CRYPTO_E_VERIFY_FAILED);
         result = E_NOT_OK;
     }
     return result;

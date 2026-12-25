@@ -6,6 +6,7 @@ add_executable(chassis_test
     ../ports/host/Can_Host.c
     ../ports/host/Fls_Host.c
     ../ports/host/Crypto_Sw.c
+    ../ports/host/Crypto_Sw_P256.c
     ${CHASSIS_CONFIG_DIR}/Can_Cfg.c
     ${CHASSIS_CONFIG_DIR}/CanIf_Cfg.c
     ${CHASSIS_CONFIG_DIR}/CanTp_Cfg.c
@@ -65,6 +66,7 @@ add_executable(chassis_secoc_test
     stubs/Dcm_Stub.c
     ../ports/host/Can_Host.c
     ../ports/host/Crypto_Sw.c
+    ../ports/host/Crypto_Sw_P256.c
     config/secoc/Can_Cfg.c
     config/secoc/CanIf_Cfg.c
     config/secoc/PduR_Cfg.c

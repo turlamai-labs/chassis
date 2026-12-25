@@ -1,11 +1,12 @@
 /**
  * @file Crypto_Sw.c
  * @module Crypto_Sw
- * @brief Reference engine for the host: AES-128, SHA-256 and the modes built on them.
+ * @brief Reference engine for the host: AES-128, SHA-256, ECDSA P-256 and the modes built on AES.
  * @description
  *   AES-128 (FIPS 197) with the S-box tables, SHA-256 (FIPS 180-4) with
  *   the round constants, and on top of them CBC, CMAC (RFC 4493), GCM
- *   (NIST SP 800-38D) and HMAC (RFC 2104). The random generator is a
+ *   (NIST SP 800-38D) and HMAC (RFC 2104); ECDSA over P-256 lives in
+ *   Crypto_Sw_P256.c. The random generator is a
  *   xorshift sequence seeded by Crypto_Sw_Seed. Every function follows
  *   the same shape: check the input, run the algorithm, return E_OK.
  * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
@@ -789,7 +790,7 @@ void Crypto_Sw_Seed(uint32 seed)
     Crypto_Sw_RandomState = (seed == 0U) ? 0x9E3779B9UL : seed;
 }
 
-static Std_ReturnType Crypto_Sw_Random(uint8 * output, uint16 length)
+Std_ReturnType Crypto_Sw_Random(uint8 * output, uint16 length)
 {
     uint16 i;
     uint32 state = Crypto_Sw_RandomState;
@@ -816,5 +817,7 @@ const Crypto_EngineType Crypto_Sw_Engine =
     Crypto_Sw_Sha256Update,
     Crypto_Sw_Sha256Finish,
     Crypto_Sw_HmacSha256,
-    Crypto_Sw_Random
+    Crypto_Sw_Random,
+    Crypto_Sw_EcdsaSign,
+    Crypto_Sw_EcdsaVerify
 };

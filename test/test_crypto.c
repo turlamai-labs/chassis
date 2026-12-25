@@ -437,6 +437,94 @@ TEST_CASE(engine_without_an_algorithm_reports_not_supported)
     CHECK(Crypto_HmacSha256(SLOT_MASTER, NULL_PTR, 0U, tag, NULL_PTR, STD_TRUE) == E_NOT_OK);
 }
 
+/* RFC 6979 A.2.5: the private key of the vector and the public point derived from it. */
+static const unsigned char EcdsaPublic[64] =
+{
+    0x60U, 0xFEU, 0xD4U, 0xBAU, 0x25U, 0x5AU, 0x9DU, 0x31U, 0xC9U, 0x61U, 0xEBU, 0x74U, 0xC6U, 0x35U, 0x6DU, 0x68U,
+    0xC0U, 0x49U, 0xB8U, 0x92U, 0x36U, 0xB1U, 0xFAU, 0x6CU, 0xE6U, 0x69U, 0x62U, 0x2EU, 0x60U, 0xF2U, 0x9FU, 0xB6U,
+    0x79U, 0x03U, 0xFEU, 0x10U, 0x08U, 0xB8U, 0xBCU, 0x99U, 0xA4U, 0x1AU, 0xAEU, 0x9EU, 0x95U, 0x62U, 0x8BU, 0xC6U,
+    0x4FU, 0xF1U, 0xB2U, 0x0CU, 0x2DU, 0x7EU, 0x9FU, 0x51U, 0x77U, 0xA3U, 0xC2U, 0x94U, 0xD4U, 0x46U, 0x22U, 0x99U
+};
+static const unsigned char EcdsaPrivate[32] =
+{
+    0xC9U, 0xAFU, 0xA9U, 0xD8U, 0x45U, 0xBAU, 0x75U, 0x16U, 0x6BU, 0x5CU, 0x21U, 0x57U, 0x67U, 0xB1U, 0xD6U, 0x93U,
+    0x4EU, 0x50U, 0xC3U, 0xDBU, 0x36U, 0xE8U, 0x9BU, 0x12U, 0x7BU, 0x8AU, 0x62U, 0x2BU, 0x12U, 0x0FU, 0x67U, 0x21U
+};
+static const unsigned char EcdsaSignature[64] =
+{
+    0xEFU, 0xD4U, 0x8BU, 0x2AU, 0xACU, 0xB6U, 0xA8U, 0xFDU, 0x11U, 0x40U, 0xDDU, 0x9CU, 0xCDU, 0x45U, 0xE8U, 0x1DU,
+    0x69U, 0xD2U, 0xC8U, 0x77U, 0xB5U, 0x6AU, 0xAFU, 0x99U, 0x1CU, 0x34U, 0xD0U, 0xEAU, 0x84U, 0xEAU, 0xF3U, 0x71U,
+    0xF7U, 0xCBU, 0x1CU, 0x94U, 0x2DU, 0x65U, 0x7CU, 0x41U, 0xD4U, 0x36U, 0xC7U, 0xA1U, 0xB6U, 0xE2U, 0x9FU, 0x65U,
+    0xF3U, 0xE9U, 0x00U, 0xDBU, 0xB9U, 0xAFU, 0xF4U, 0x06U, 0x4DU, 0xC4U, 0xABU, 0x2FU, 0xF8U, 0x43U, 0xACU, 0xDAU,
+    0x8U
+};
+#define SLOT_PUBLIC             (1U)
+#define SLOT_PRIVATE            (2U)
+
+/* Starts the service with one public key and one private key. */
+static void start_ecdsa(void)
+{
+    CHECK(Crypto_Init(&Crypto_Sw_Engine) == E_OK);
+    CHECK(Crypto_KeyImport(SLOT_PUBLIC, EcdsaPublic, 64U, CRYPTO_KEY_USAGE_SIGNATURE_VERIFY) == E_OK);
+    CHECK(Crypto_KeyImport(SLOT_PRIVATE, EcdsaPrivate, 32U, CRYPTO_KEY_USAGE_SIGNATURE_GENERATE) == E_OK);
+}
+
+TEST_CASE(ecdsa_verify_accepts_the_rfc6979_vector_and_rejects_changes)
+{
+    unsigned char digest[32];
+    unsigned char signature[64];
+    unsigned int i;
+
+    start_ecdsa();
+    CHECK(Crypto_Sha256((const unsigned char *)"sample", 6U, digest) == E_OK);
+    CHECK(Crypto_EcdsaVerify(SLOT_PUBLIC, digest, EcdsaSignature) == E_OK);
+    /* A signature of another message is refused. */
+    CHECK(Crypto_Sha256((const unsigned char *)"Sample", 6U, digest) == E_OK);
+    CHECK(Crypto_EcdsaVerify(SLOT_PUBLIC, digest, EcdsaSignature) == E_NOT_OK);
+    expect_error(CRYPTO_E_VERIFY_FAILED);
+    /* Every single bit of the signature matters. */
+    CHECK(Crypto_Sha256((const unsigned char *)"sample", 6U, digest) == E_OK);
+    for (i = 0U; i < 64U; i += 7U)
+    {
+        memcpy(signature, EcdsaSignature, 64U);
+        signature[i] ^= 1U;
+        CHECK(Crypto_EcdsaVerify(SLOT_PUBLIC, digest, signature) == E_NOT_OK);
+    }
+}
+
+TEST_CASE(ecdsa_sign_and_verify_round_trip)
+{
+    unsigned char digest[32];
+    unsigned char signature[64];
+
+    start_ecdsa();
+    Crypto_Sw_Seed(0x12345678UL);
+    CHECK(Crypto_Sha256((const unsigned char *)"chassis", 7U, digest) == E_OK);
+    CHECK(Crypto_EcdsaSign(SLOT_PRIVATE, digest, signature) == E_OK);
+    CHECK(Crypto_EcdsaVerify(SLOT_PUBLIC, digest, signature) == E_OK);
+    digest[0] ^= 1U;
+    CHECK(Crypto_EcdsaVerify(SLOT_PUBLIC, digest, signature) == E_NOT_OK);
+    /* The key slots enforce the direction: a public key does not sign. */
+    CHECK(Crypto_EcdsaSign(SLOT_PUBLIC, digest, signature) == E_NOT_OK);
+    expect_error(CRYPTO_E_KEY_NOT_ALLOWED);
+    CHECK(Crypto_EcdsaVerify(SLOT_PRIVATE, digest, signature) == E_NOT_OK);
+    expect_error(CRYPTO_E_KEY_NOT_ALLOWED);
+}
+
+TEST_CASE(ecdsa_key_outside_the_curve_is_refused)
+{
+    unsigned char key[64];
+    unsigned char digest[32];
+
+    memcpy(key, EcdsaPublic, 64U);
+    key[63] ^= 1U;
+    CHECK(Crypto_Init(&Crypto_Sw_Engine) == E_OK);
+    CHECK(Crypto_KeyImport(SLOT_PUBLIC, key, 64U, CRYPTO_KEY_USAGE_SIGNATURE_VERIFY) == E_OK);
+    memset(digest, 0, sizeof(digest));
+    CHECK(Crypto_EcdsaVerify(SLOT_PUBLIC, digest, EcdsaSignature) == E_NOT_OK);
+    expect_error(CRYPTO_E_VERIFY_FAILED);
+}
+
 TEST_LIST(Crypto,
     TEST_ENTRY(init_rejects_a_missing_or_oversized_engine),
     TEST_ENTRY(services_before_init_report_uninit),
@@ -451,4 +539,7 @@ TEST_LIST(Crypto,
     TEST_ENTRY(key_copy_and_export_rules),
     TEST_ENTRY(key_erase_frees_slot_and_counts_generations),
     TEST_ENTRY(random_and_generated_keys),
-    TEST_ENTRY(engine_without_an_algorithm_reports_not_supported));
+    TEST_ENTRY(engine_without_an_algorithm_reports_not_supported),
+    TEST_ENTRY(ecdsa_verify_accepts_the_rfc6979_vector_and_rejects_changes),
+    TEST_ENTRY(ecdsa_sign_and_verify_round_trip),
+    TEST_ENTRY(ecdsa_key_outside_the_curve_is_refused));
