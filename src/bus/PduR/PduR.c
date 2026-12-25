@@ -12,7 +12,10 @@
  *   request and copy services of the diagnostic manager.
  *
  *   The module has no state besides the table and the result of the
- *   initialization check; it never stores a PDU.
+ *   initialization check; it never stores a PDU. The secure onboard
+ *   communication is both a source (PduR_SecOCTransmit, PduR_SecOCIfRxIndication)
+ *   and a destination of routes.
+ * @srs SRS_PduR_00001 SRS_PduR_00002 SRS_PduR_00003 SRS_PduR_00004 SRS_PduR_00005 SRS_PduR_00006
  * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
  * @author ren.ji
  * @version 0.1.0
@@ -26,6 +29,7 @@
 #include "Det.h"
 #include "CanIf.h"
 #include "CanTp.h"
+#include "SecOC.h"
 #include "PduR.h"
 #include "PduR_Cfg.h"
 
@@ -182,9 +186,13 @@ void PduR_CanIfRxIndication(PduIdType CanIfRxPduId, const PduInfoType * PduInfoP
         {
             CanTp_RxIndication(route->DestPduId, PduInfoPtr);
         }
+        else if (route->DestModule == PDUR_DEST_SECOC)
+        {
+            SecOC_RxIndication(route->DestPduId, PduInfoPtr);
+        }
         else
         {
-            /* A frame goes to a transport protocol; the diagnostic manager only receives complete N-SDUs. */
+            /* A frame goes to a transport protocol or to the secure onboard communication; the diagnostic manager only receives complete N-SDUs. */
             PduR_reportDetError(0x03U, PDUR_E_INVALID_ID);
         }
     }
@@ -208,6 +216,10 @@ void PduR_CanIfTxConfirmation(PduIdType CanIfTxPduId, Std_ReturnType Result)
         else if (route->DestModule == PDUR_DEST_CANTP)
         {
             CanTp_TxConfirmation(route->DestPduId, Result);
+        }
+        else if (route->DestModule == PDUR_DEST_SECOC)
+        {
+            SecOC_TxConfirmation(route->DestPduId, Result);
         }
         else
         {
@@ -362,6 +374,79 @@ void PduR_CanTpTxConfirmation(PduIdType CanTpTxSduId, Std_ReturnType Result)
         else
         {
             PduR_reportDetError(0x09U, PDUR_E_INVALID_ID);
+        }
+    }
+}
+
+/**
+ * @brief Hand a secured I-PDU of the secure onboard communication to the bus interface.
+ * @srs SRS_PduR_00006
+ */
+Std_ReturnType PduR_SecOCTransmit(PduIdType SecOCTxPduId, const PduInfoType * PduInfoPtr)
+{
+    Std_ReturnType result = E_NOT_OK;
+    const PduR_RouteType * route;
+
+    if (PduR_Config == NULL_PTR)
+    {
+        PduR_reportDetError(0x0AU, PDUR_E_UNINIT);
+    }
+    else if (PduInfoPtr == NULL_PTR)
+    {
+        PduR_reportDetError(0x0AU, PDUR_E_PARAM_POINTER);
+    }
+    else
+    {
+        route = PduR_findRoute(PDUR_SOURCE_SECOC_TX, SecOCTxPduId);
+        if (route == NULL_PTR)
+        {
+            PduR_reportDetError(0x0AU, PDUR_E_INVALID_ID);
+        }
+        else if (route->DestModule == PDUR_DEST_CANIF)
+        {
+            result = CanIf_Transmit(route->DestPduId, PduInfoPtr);
+        }
+        else
+        {
+            /* A secured I-PDU of the interface type goes to a bus interface. */
+            PduR_reportDetError(0x0AU, PDUR_E_INVALID_ID);
+        }
+    }
+    return result;
+}
+
+/**
+ * @brief Hand an authentic I-PDU that the secure onboard communication verified to the next module.
+ * @srs SRS_PduR_00006
+ */
+void PduR_SecOCIfRxIndication(PduIdType SecOCRxPduId, const PduInfoType * PduInfoPtr)
+{
+    const PduR_RouteType * route;
+
+    if (PduR_Config == NULL_PTR)
+    {
+        PduR_reportDetError(0x0BU, PDUR_E_UNINIT);
+    }
+    else if (PduInfoPtr == NULL_PTR)
+    {
+        PduR_reportDetError(0x0BU, PDUR_E_PARAM_POINTER);
+    }
+    else
+    {
+        route = PduR_findRoute(PDUR_SOURCE_SECOC_RX, SecOCRxPduId);
+        if (route == NULL_PTR)
+        {
+            PduR_reportDetError(0x0BU, PDUR_E_INVALID_ID);
+        }
+        else if (route->DestModule == PDUR_DEST_CANIF)
+        {
+            /* Gateway: the verified I-PDU leaves the ECU on another bus. */
+            (void)CanIf_Transmit(route->DestPduId, PduInfoPtr);
+        }
+        else
+        {
+            /* An authentic I-PDU of the interface type goes to a bus interface; the communication module follows later. */
+            PduR_reportDetError(0x0BU, PDUR_E_INVALID_ID);
         }
     }
 }
