@@ -22,6 +22,7 @@
 #include "Dcm_Cbk.h"
 #include "Dcm_Internal.h"
 #include "Dcm_Services.h"
+#include "IdsM.h"
 
 /* Service identifiers of ISO 14229. */
 #define DCM_SID_DIAGNOSTIC_SESSION_CONTROL   (0x10U)
@@ -292,6 +293,7 @@ uint8 Dcm_DspSecurityAccess(const uint8 * Request, uint32 RequestLength,
             Dcm_Security = level;
             Dcm_WrongKeys = 0U;
             Dcm_SeedLevel = 0U;
+            IdsM_SecurityAccess(level, STD_TRUE);
             Response[0] = (uint8)(DCM_SID_SECURITY_ACCESS + DCM_POSITIVE_OFFSET);
             Response[1] = subFunction;
             *ResponseLength = 2U;
@@ -300,6 +302,7 @@ uint8 Dcm_DspSecurityAccess(const uint8 * Request, uint32 RequestLength,
         {
             Dcm_WrongKeys++;
             Dcm_SeedLevel = 0U;
+            IdsM_SecurityAccess(level, STD_FALSE);
             nrc = (Dcm_WrongKeys >= Dcm_DslConfig()->DcmSecurityAttemptsMax)
                       ? DCM_NRC_EXCEEDED_ATTEMPTS : DCM_NRC_INVALID_KEY;
         }

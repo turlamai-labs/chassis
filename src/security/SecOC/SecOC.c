@@ -29,6 +29,7 @@
 #include "Det.h"
 #include "Crypto.h"
 #include "PduR.h"
+#include "IdsM.h"
 #include "SecOC.h"
 #include "SecOC_Cfg.h"
 
@@ -548,6 +549,7 @@ void SecOC_MainFunction(void)
                 {
                     state->Status = SECOC_VERIFICATION_FAILED;
                 }
+                IdsM_SecOCResult(pdu->SecOCRxPduId, (uint8)state->Status);
             }
         }
     }

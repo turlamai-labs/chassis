@@ -28,6 +28,7 @@
 #include "CanIf.h"
 #include "CanIf_Cfg.h"
 #include "PduR.h"
+#include "IdsM.h"
 
 /* Configuration in use. NULL_PTR while the module is not initialized. */
 static const CanIf_ConfigType * CanIf_Config = NULL_PTR;
@@ -383,11 +384,14 @@ void CanIf_RxIndication(uint8 Hrh, Can_HwType * Mailbox, const Can_PduType * Pdu
         if (pdu == NULL_PTR)
         {
             CanIf_reportDetError(0x08U, CANIF_E_INVALID_RXPDUID);
+            /* A frame nobody asked for is an incident the intrusion detection may watch. */
+            IdsM_UnexpectedFrame((CanControllerIdType)Mailbox->ControllerId, Mailbox->CanId);
         }
         else
         {
             info.SduDataPtr = PduInfoPtr->sdu;
             info.SduLength = (PduLengthType)PduInfoPtr->length;
+            IdsM_RxIndication(pdu->CanIfRxPduId);
             PduR_CanIfRxIndication(pdu->CanIfRxPduId, &info);
         }
     }
@@ -429,6 +433,7 @@ void CanIf_ControllerBusOff(uint8 ControllerId)
             /* Bus off leaves the controller stopped; the state manager decides when it is started again. */
             CanIf_Modes[position] = CANIF_CS_STOPPED;
             CanSm_ControllerBusOff((CanControllerIdType)ControllerId);
+            IdsM_BusOffNotification((CanControllerIdType)ControllerId);
         }
     }
 }
