@@ -28,9 +28,27 @@ static unsigned int RxLen[SOAD_MAX_CONNS_CFG];
 static unsigned int TxConfirm;
 static unsigned int TxFailed;
 
+/* Hooks of the tests that route the messages to a module instead of counting them. */
+void (* SoAd_Test_RxHook)(SoAd_SwConnIdType SwConnId, const PduInfoType * PduInfoPtr) = NULL_PTR;
+void (* SoAd_Test_ClosedHook)(SoAd_SwConnIdType SwConnId) = NULL_PTR;
+
+void SoAd_Test_ConnClosed(SoAd_SwConnIdType SwConnId)
+{
+    if (SoAd_Test_ClosedHook != NULL_PTR)
+    {
+        SoAd_Test_ClosedHook(SwConnId);
+    }
+}
+
 void SoAd_Test_RxIndication(SoAd_SwConnIdType SwConnId, const PduInfoType * PduInfoPtr)
 {
     unsigned int Index;
+
+    if (SoAd_Test_RxHook != NULL_PTR)
+    {
+        SoAd_Test_RxHook(SwConnId, PduInfoPtr);
+        return;
+    }
 
     CHECK(SwConnId < SOAD_MAX_CONNS_CFG);
     CHECK(PduInfoPtr != NULL_PTR);

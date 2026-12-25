@@ -70,13 +70,19 @@ add_executable(chassis_dcm_test
     ${CHASSIS_CONFIG_DIR}/CanTp_Cfg.c
     ${CHASSIS_CONFIG_DIR}/PduR_Cfg.c
     ${CHASSIS_CONFIG_DIR}/Dcm_Cfg.c
+    config/tcpip/TcpIp_Cfg.c
+    config/tcpip/SoAd_Cfg.c
+    config/doip/DoIP_Cfg.c
+    ../ports/host/TcpIp_Loopback.c
     ${CHASSIS_CONFIG_DIR}/Dem_Cfg.c
     ${CHASSIS_CONFIG_DIR}/Fee_Cfg.c
     ${CHASSIS_CONFIG_DIR}/NvM_Cfg.c
     test_dcm.c
+    test_tcpip.c
+    test_doip.c
     test_fbl.c)
 
-target_include_directories(chassis_dcm_test PRIVATE ../src/core/Dcm ${CMAKE_CURRENT_SOURCE_DIR}/config ${CHASSIS_CONFIG_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/stubs
+target_include_directories(chassis_dcm_test PRIVATE ../src/core/Dcm ${CMAKE_CURRENT_SOURCE_DIR}/config/tcpip ${CMAKE_CURRENT_SOURCE_DIR}/config/doip ${CMAKE_CURRENT_SOURCE_DIR}/config ${CHASSIS_CONFIG_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/stubs
     ${CMAKE_CURRENT_SOURCE_DIR}/../ports/host)
 target_link_libraries(chassis_dcm_test PRIVATE chassis_core)
 

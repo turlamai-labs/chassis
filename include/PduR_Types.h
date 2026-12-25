@@ -39,7 +39,9 @@ typedef enum
     PDUR_SOURCE_CANTP_TX,     /* N-SDU the transport protocol confirmed. */
     PDUR_SOURCE_DCM_TX,      /* Diagnostic answer the diagnostic manager wants to send. */
     PDUR_SOURCE_SECOC_TX,    /* Secured I-PDU the secure onboard communication wants to send. */
-    PDUR_SOURCE_SECOC_RX      /* Authentic I-PDU the secure onboard communication verified. */
+    PDUR_SOURCE_SECOC_RX,     /* Authentic I-PDU the secure onboard communication verified. */
+    PDUR_SOURCE_DOIP_RX,      /* Diagnostic message the DoIP server received. */
+    PDUR_SOURCE_DOIP_TX       /* Diagnostic answer the DoIP server sent. */
 } PduR_SourceType;
 
 /**
@@ -50,7 +52,8 @@ typedef enum
     PDUR_DEST_CANIF = 0,       /* CAN interface: CanIf_Transmit. */
     PDUR_DEST_CANTP,           /* Transport protocol: CanTp_Transmit, CanTp_RxIndication, CanTp_TxConfirmation. */
     PDUR_DEST_DCM,             /* Diagnostic manager: Dcm_RxIndication, Dcm_TxConfirmation, reception and copy services. */
-    PDUR_DEST_SECOC            /* Secure onboard communication: SecOC_RxIndication, SecOC_TxConfirmation. */
+    PDUR_DEST_SECOC,           /* Secure onboard communication: SecOC_RxIndication, SecOC_TxConfirmation. */
+    PDUR_DEST_DOIP             /* DoIP server: DoIP_Transmit, DoIP_TxConfirmation. */
 } PduR_DestinationModuleType;
 
 /**

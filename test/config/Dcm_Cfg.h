@@ -21,9 +21,9 @@
 #define DCM_DOWNLOAD_KEY_ID (3U)
 
 /* Sizes of the configuration tables. */
-#define DCM_RX_SDU_COUNT (2U)
-#define DCM_TX_SDU_COUNT (1U)
-#define DCM_PROTOCOL_ROW_COUNT (2U)
+#define DCM_RX_SDU_COUNT (3U)
+#define DCM_TX_SDU_COUNT (2U)
+#define DCM_PROTOCOL_ROW_COUNT (3U)
 #define DCM_SESSION_ROW_COUNT (3U)
 #define DCM_SECURITY_LEVEL_COUNT (1U)
 #define DCM_DID_COUNT (2U)
@@ -32,9 +32,12 @@
 /* Identifiers of the configured instances towards the upper layer. */
 #define DCM_RX_SDU_DIAG_REQUEST_PHYSICAL (0U)
 #define DCM_RX_SDU_DIAG_REQUEST_FUNCTIONAL (1U)
+#define DCM_RX_SDU_DIAG_REQUEST_DOIP (2U)
 #define DCM_TX_SDU_DIAG_RESPONSE (0U)
+#define DCM_TX_SDU_DIAG_RESPONSE_DOIP (1U)
 #define DCM_PROTOCOL_ROW_PHYSICAL (0U)
 #define DCM_PROTOCOL_ROW_FUNCTIONAL (1U)
+#define DCM_PROTOCOL_ROW_DOIP (2U)
 #define DCM_SESSION_ROW_DEFAULT (0U)
 #define DCM_SESSION_ROW_PROGRAMMING (1U)
 #define DCM_SESSION_ROW_EXTENDED (2U)

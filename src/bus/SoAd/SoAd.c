@@ -387,9 +387,17 @@ void SoAd_TcpClosed(TcpIp_SocketIdType SocketId)
 
     if (Conn != NULL_PTR)
     {
+        const SoAd_SocketConnGroupType * Group = NULL_PTR;
+        SoAd_SwConnIdType SwConnId = (SoAd_SwConnIdType)(Conn - &SoAd_Conns[0]);
+
+        (void)SoAd_Find(SwConnId, &Group);
         Conn->InUse = STD_FALSE;
         Conn->Socket = TCPIP_INVALID_SOCKET;
         Conn->Remote.Port = 0U;
+        if ((Group != NULL_PTR) && (Group->SoAdConnClosed != NULL_PTR))
+        {
+            Group->SoAdConnClosed(SwConnId);
+        }
     }
 }
 

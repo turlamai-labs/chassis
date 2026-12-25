@@ -189,6 +189,23 @@
 #undef SOAD_STOP_SEC_VAR_ZERO_INIT_8
 #endif
 
+/* DoIP server (DoIP) */
+#ifdef DOIP_START_SEC_CODE
+#undef DOIP_START_SEC_CODE
+#endif
+
+#ifdef DOIP_STOP_SEC_CODE
+#undef DOIP_STOP_SEC_CODE
+#endif
+
+#ifdef DOIP_START_SEC_VAR_ZERO_INIT_8
+#undef DOIP_START_SEC_VAR_ZERO_INIT_8
+#endif
+
+#ifdef DOIP_STOP_SEC_VAR_ZERO_INIT_8
+#undef DOIP_STOP_SEC_VAR_ZERO_INIT_8
+#endif
+
 /* Diagnostic manager (Dcm) */
 
 /* Executable code */

@@ -182,4 +182,72 @@ BufReq_ReturnType Dcm_CopyRxData(PduIdType DcmRxPduId, const PduInfoType * Info,
 BufReq_ReturnType Dcm_CopyTxData(PduIdType DcmTxPduId, const PduInfoType * Info, RetryType * RetryPtr,
                                   PduLengthType * AvailableBufferSizePtr);
 
+/**
+ * @brief Ask the destination of a received diagnostic message for a buffer.
+ * @param[in] DoIPRxPduId Identifier of the diagnostic message in DoIP.
+ * @param[in] Info Length of the message. Must not be NULL_PTR.
+ * @param[in] Result Retry information of DoIP.
+ * @param[out] AvailableBufferSizePtr Free space of the buffer. Must not be NULL_PTR.
+ * @return Result of the destination module, or BUFREQ_NOT_OK after a
+ *      development error.
+ * @reentrant Not reentrant: reads the shared routing table.
+ * @isr Callable from interrupt context.
+ * @serviceId 0x0C
+ * @srs SRS_PduR_00004
+ */
+BufReq_ReturnType PduR_DoIPStartOfReception(PduIdType DoIPRxPduId, const PduInfoType * Info, RetryType Result,
+                                            PduLengthType * AvailableBufferSizePtr);
+
+/**
+ * @brief Hand received bytes of a diagnostic message to its destination.
+ * @param[in] DoIPRxPduId Identifier of the diagnostic message in DoIP.
+ * @param[in] Info Bytes to copy. Must not be NULL_PTR.
+ * @param[out] RetryPtr Retry information for DoIP. Must not be NULL_PTR.
+ * @return Result of the destination module, or BUFREQ_NOT_OK after a
+ *      development error.
+ * @reentrant Not reentrant: reads the shared routing table.
+ * @isr Callable from interrupt context.
+ * @serviceId 0x0D
+ * @srs SRS_PduR_00004
+ */
+BufReq_ReturnType PduR_DoIPCopyRxData(PduIdType DoIPRxPduId, const PduInfoType * Info, RetryType * RetryPtr);
+
+/**
+ * @brief Report the end of a received diagnostic message to its destination.
+ * @param[in] DoIPRxPduId Identifier of the diagnostic message in DoIP.
+ * @param[in] Result E_OK when the message is complete, E_NOT_OK when it was dropped.
+ * @return void
+ * @reentrant Not reentrant: reads the shared routing table.
+ * @isr Callable from interrupt context.
+ * @serviceId 0x0E
+ * @srs SRS_PduR_00004
+ */
+void PduR_DoIPRxIndication(PduIdType DoIPRxPduId, Std_ReturnType Result);
+
+/**
+ * @brief Ask the source of a diagnostic answer for the next bytes.
+ * @param[in] DoIPTxPduId Identifier of the diagnostic answer in DoIP.
+ * @param[in] Info Buffer to fill. Must not be NULL_PTR.
+ * @param[out] RetryPtr Retry information for DoIP. Must not be NULL_PTR.
+ * @param[out] AvailableBufferSizePtr Free space of the source. Must not be NULL_PTR.
+ * @return Result of the source module, or BUFREQ_NOT_OK after a development error.
+ * @reentrant Not reentrant: reads the shared routing table.
+ * @isr Callable from interrupt context.
+ * @serviceId 0x0F
+ * @srs SRS_PduR_00004
+ */
+BufReq_ReturnType PduR_DoIPCopyTxData(PduIdType DoIPTxPduId, const PduInfoType * Info, RetryType * RetryPtr,
+                                      PduLengthType * AvailableBufferSizePtr);
+
+/**
+ * @brief Report the result of a transmitted diagnostic answer to its source.
+ * @param[in] DoIPTxPduId Identifier of the diagnostic answer in DoIP.
+ * @param[in] Result E_OK when the answer was sent, E_NOT_OK when it was dropped.
+ * @return void
+ * @reentrant Not reentrant: reads the shared routing table.
+ * @isr Callable from interrupt context.
+ * @serviceId 0x10
+ * @srs SRS_PduR_00004
+ */
+void PduR_DoIPTxConfirmation(PduIdType DoIPTxPduId, Std_ReturnType Result);
 #endif /* PDUR_H */

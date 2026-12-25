@@ -50,6 +50,12 @@ typedef void (* SoAd_RxIndicationType)(SoAd_SwConnIdType SwConnId, const PduInfo
 typedef void (* SoAd_TxConfirmationType)(SoAd_SwConnIdType SwConnId, Std_ReturnType Result);
 
 /**
+ * @brief Callback of the user for a connection the peer closed or the stack dropped.
+ * @param[in] SwConnId Connection that closed.
+ */
+typedef void (* SoAd_CloseIndicationType)(SoAd_SwConnIdType SwConnId);
+
+/**
  * @brief One socket connection group and its connections.
  */
 typedef struct
@@ -62,6 +68,7 @@ typedef struct
     uint8 SoAdConnCount;                     /* Connections of the group: listening socket plus accepted ones. */
     SoAd_RxIndicationType SoAdRxIndication;   /* Callback of the user for received data. */
     SoAd_TxConfirmationType SoAdTxConfirmation; /* Callback of the user for transmitted data. */
+    SoAd_CloseIndicationType SoAdConnClosed;     /* Callback of the user for a closed connection, NULL_PTR for none. */
     const char * SoAdName;                   /* Name for traces and tests. */
 } SoAd_SocketConnGroupType;
 
