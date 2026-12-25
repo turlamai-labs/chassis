@@ -13,10 +13,9 @@
 /** Test list of test_ethif.c. */
 extern const Test_Entry Test_Entries_EthIf[];
 extern const unsigned int Test_EntryCount_EthIf;
-
-/** Test list of test_ethif.c. */
-extern const Test_Entry Test_Entries_EthIf[];
-extern const unsigned int Test_EntryCount_EthIf;
+/** Test list of test_tcpip.c. */
+extern const Test_Entry Test_Entries_TcpIp[];
+extern const unsigned int Test_EntryCount_TcpIp;
 
 /** Test list of test_crc.c. */
 extern const Test_Entry Test_Entries_Crc[];
@@ -80,6 +79,7 @@ int main(void)
     run_list(Test_Entries_Det, Test_EntryCount_Det);
     run_list(Test_Entries_PduR, Test_EntryCount_PduR);
     run_list(Test_Entries_EthIf, Test_EntryCount_EthIf);
+    run_list(Test_Entries_TcpIp, Test_EntryCount_TcpIp);
     run_list(Test_Entries_CanIf, Test_EntryCount_CanIf);
     run_list(Test_Entries_CanTp, Test_EntryCount_CanTp);
     run_list(Test_Entries_Dem, Test_EntryCount_Dem);
