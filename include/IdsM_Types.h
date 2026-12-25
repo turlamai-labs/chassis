@@ -11,7 +11,7 @@
  *   index of the rule in its table, a qualifier that tells which
  *   controller, CAN identifier, PDU or level is concerned and the count
  *   that exceeded the rule. The layout of the event is shared with the
- *   SoC stack (turlamai/powertrain), so one logger on either side reads
+ *   SoC stack (turlamai-labs/powertrain), so one logger on either side reads
  *   the events of both.
  * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji

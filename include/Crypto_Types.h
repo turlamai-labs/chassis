@@ -11,7 +11,7 @@
  *   project, a reference library on the host). The service compares
  *   tags itself, in constant time, and never holds a key outside the
  *   slot table. Nothing is allocated at run time. This is the MCU half
- *   of the contract shared with turlamai/powertrain: the same
+ *   of the contract shared with turlamai-labs/powertrain: the same
  *   operations, key flags and slot state exist on both sides.
  * @copyright Copyright (c) 2026 Ren Ji (ren.ji). Licensed under the Apache License, Version 2.0.
  * @author ren.ji

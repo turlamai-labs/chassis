@@ -28,6 +28,7 @@
 
 ### Changed
 
+- 仓库迁到 `turlamai-labs` 组织并公开（Apache-2.0），文档与 CI 里的仓库地址同步更新；CI 检出另一仓库时优先用 `CROSS_REPO_READ_TOKEN`，没有则用工作流自带的令牌（两个仓库均已公开）。
 - `EthTSyn` 的以太网类型在 8 位内截断，消除 MSVC 的截断警告 C4310（在该编译器下为错误）。
 - 许可改为 Apache-2.0：`LICENSE` 为许可全文，文件头的版权行改为许可声明，README 的许可说明同步修改。
 - `Bridge` 的标志掩码在 32 位内取反后再截断，消除 MSVC 的截断警告 C4310；`Bridge` 的主机 UDP 传输及其测试改为只在 POSIX 主机上构建（MSVC 没有 `poll`），Windows 主机测试跳过这组用例。

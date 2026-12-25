@@ -51,9 +51,9 @@ jobs:
       - name: Check out casting
         uses: actions/checkout@v4
         with:
-          repository: turlamai/casting
+          repository: turlamai-labs/casting
           ref: main
-          token: ${{ secrets.CROSS_REPO_READ_TOKEN }}
+          token: ${{ secrets.CROSS_REPO_READ_TOKEN || github.token }}
           path: casting
           persist-credentials: false
       - uses: Bogdanp/setup-racket@v1.16
