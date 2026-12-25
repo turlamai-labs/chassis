@@ -23,6 +23,7 @@ add_executable(chassis_test
     test_dem.c
     test_crypto.c
     test_idsm.c
+    test_fbl.c
     ../test/config/IdsM_Cfg.c)
 
 target_include_directories(chassis_test PRIVATE ${CHASSIS_CONFIG_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/stubs

@@ -63,6 +63,7 @@
 | SRS_Crypto_00006 | 同一时刻只运行一个分段哈希：`Crypto_HashStart` 二次调用、哈希进行中的 `Crypto_Sha256`、未开始时的 `Crypto_HashUpdate`/`Crypto_HashFinish` 报告 `CRYPTO_E_BUSY` | `sha256_single_and_multi_part` |
 | SRS_Crypto_00007 | `Crypto_KeyDerive` 以 HMAC-SHA-256（主密钥，Info）的前 L 字节派生新密钥：主密钥须有 `CRYPTO_KEY_USAGE_DERIVE` 位，派生密钥不得带 `CRYPTO_KEY_USAGE_EXPORT` 位，目标槽须空闲，结果只取决于主密钥与 Info | `key_derive_is_deterministic_and_bound_to_the_master` |
 | SRS_Crypto_00008 | 引擎缺少某个算法时对应服务报告 `CRYPTO_E_NOT_SUPPORTED`，引擎返回失败报告 `CRYPTO_E_ENGINE_FAILED` | `engine_without_an_algorithm_reports_not_supported` |
+| SRS_Crypto_00009 | ECDSA P-256：`Crypto_EcdsaSign` 以私钥（须有 `CRYPTO_KEY_USAGE_SIGNATURE_GENERATE` 位）对 32 字节摘要签名，`Crypto_EcdsaVerify` 以公钥（须有 `CRYPTO_KEY_USAGE_SIGNATURE_VERIFY` 位）校验，签名为 r‖s 各 32 字节；摘要按 FIPS 186-4 取左 256 位；参考引擎接受 RFC 6979 A.2.5 的签名，签名后校验通过，改动摘要或签名任一位校验失败并报告 `CRYPTO_E_VERIFY_FAILED`；私钥长度不是 32 字节、公钥长度不是 64 字节或公钥不在曲线上时服务失败 | `ecdsa_verify_accepts_the_rfc6979_vector_and_rejects_changes`、`ecdsa_sign_and_verify_round_trip` |
 | SRS_SecOC_00001 | `SecOC_Init` 检查配置（新鲜值长度 1..4、认证信息长度为 4..16 的偶数、收发表无重复标识、缓冲区容纳最长报文），不合法报告 `SECOC_E_INIT_FAILED` 并保持未初始化；初始化把发送计数清零、接收状态置为未校验 | `configuration_rules_are_checked_at_init` |
 | SRS_SecOC_00002 | 发送：`SecOC_IfTransmit` 在认证 PDU 后附加新鲜值的低字节和截断的 AES-CMAC；MAC 的输入是数据标识、完整新鲜值和认证 PDU；每个 PDU 的计数在每次发送后加一；报文超过配置长度报告 `SECOC_E_INVALID_LENGTH`，密钥服务失败报告 `SECOC_E_CRYPTO_FAILURE`；受保护 PDU 经 `PduR_SecOCTransmit` 交给总线接口 | `transmit_builds_the_secured_pdu` |
 | SRS_SecOC_00003 | 接收：`SecOC_RxIndication` 只把收到的受保护 PDU 拷贝进该 PDU 的缓冲区（每个 PDU 一个，第二个未校验的报文丢弃），长度不足或超长直接判为失败；`SecOC_MainFunction` 重建完整新鲜值并校验 | `receive_verifies_and_forwards_the_authentic_pdu`、`second_frame_before_the_verification_is_dropped`、`malformed_frames_fail_without_a_verification` |
@@ -76,6 +77,11 @@
 | SRS_IdsM_00005 | 报文安全：`SecOC` 在每次校验后调用 `IdsM_SecOCResult`，只有校验失败的报文计数，事件的限定值是 SecOC 接收 PDU 标识 | `rejected_secured_pdus_raise_an_event` |
 | SRS_IdsM_00006 | 窗口：每条规则在窗口内允许 `IdsMMaxCount` 次事件，达到上限时产生一个事件并重新开始一个窗口；`IdsM_MainFunction` 每调用一次窗口前进一格，安静的窗口清零计数器；未初始化时传感器静默忽略，`IdsM_MainFunction` 报告 `IDSM_E_UNINIT` | `bus_off_storm_raises_an_event_per_limit`、`sensors_are_ignored_before_init` |
 | SRS_IdsM_00007 | 事件格式与 `powertrain` 的 `IdsM` 相同：种类、规则序号、计数、限定值；事件交给配置里的项目反应函数，并由 `IdsM_GetLastEvent` 读取最近一次事件；没有事件、未初始化、空指针返回 `E_NOT_OK` 并报告相应的开发错误 | `services_report_development_errors` |
+| SRS_Fbl_00001 | `Fbl_Init` 检查配置（槽数 1..`FBL_SLOT_COUNT`、槽大小非零、入口在槽内、槽互不重叠、验签密钥号非零、两个回调非空），不合法报告 `FBL_E_INIT_FAILED` 并保持未初始化；初始化把每个槽置为未验证 | `init_rejects_impossible_configurations` |
+| SRS_Fbl_00002 | `Fbl_VerifyImage` 按 256 字节分块读出镜像头、负载与签名，对头和负载做 SHA-256 后用配置的密钥验签，结果和状态记在槽里；重复调用以最后一次为准；`Fbl_GetImageState` 与 `Fbl_GetVerifyResult` 返回该槽最近一次的结果 | `valid_image_is_verified_and_started`、`changed_payload_byte_is_rejected`、`changed_header_field_is_rejected`、`erased_slot_is_empty` |
+| SRS_Fbl_00003 | 头部检查在任何字节被哈希之前完成：魔数 `CHASIMG`、格式版本 1、头长度 64、镜像长度在头长与槽大小之间且为 8 的倍数；不满足时分别报告 `FBL_VERIFY_NO_HEADER` 或 `FBL_VERIFY_BAD_LENGTH`，槽的前 16 字节全为 0xFF 时报告 `FBL_VERIFY_EMPTY_SLOT` | `length_outside_the_slot_is_rejected`、`erased_slot_is_empty` |
+| SRS_Fbl_00004 | 完整性与防回滚：头部的完整标志未置位报告 `FBL_VERIFY_INCOMPLETE`；头部的安全版本低于配置回调给出的最小版本报告 `FBL_VERIFY_ROLLBACK`；安全版本是签名覆盖的一部分，改动它使验签失败（`FBL_VERIFY_SIGNATURE_REJECTED`） | `incomplete_image_is_rejected`、`changed_header_field_is_rejected` |
+| SRS_Fbl_00005 | `Fbl_StartApplication` 只在槽的最近一次验证成功后调用配置的启动回调，其他状态返回 `FBL_E_NOT_VERIFIED`；验证失败的镜像不能启动 | `valid_image_is_verified_and_started`、`second_slot_starts_when_the_first_is_damaged` |
 | SRS_CanTp_00001 | 栈按 ISO 15765-2 提供单帧和多帧的发送与接收，支持标准和扩展寻址 | `test_cantp.c` |
 | SRS_CanTp_00002 | 发送：`CanTp_Transmit` 按长度发出单帧或首帧，首帧之后按接收方的流控帧（块大小、STmin）发送连续帧，每帧都等待 CAN 接口的确认 | `multi_frame_transmission_respects_block_size_and_stmin` |
 | SRS_CanTp_00003 | 接收：首帧到达时向上层申请缓冲区，申请不到时回复 OVFL 并丢弃；缓冲区分块消费，每块结束发 CTS 流控帧 | `multi_frame_reception_sends_flow_control_per_block`、`upper_layer_overflow_answers_with_flow_control_overflow` |
