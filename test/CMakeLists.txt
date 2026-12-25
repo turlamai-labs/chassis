@@ -31,8 +31,8 @@ add_executable(chassis_dcm_test
     ${CHASSIS_CONFIG_DIR}/Can_Cfg.c
     ${CHASSIS_CONFIG_DIR}/CanIf_Cfg.c
     ${CHASSIS_CONFIG_DIR}/CanTp_Cfg.c
-# The diagnostic configuration of the tests lives in the test tree: the generated
-# one carries the connection to the transport layer only.
+# Dcm_Cfg.c and Dcm_Cfg.h are the output of casting for test/config/dcm.rkt
+# (the header comment of dcm.rkt says how to regenerate them).
     ${CHASSIS_CONFIG_DIR}/PduR_Cfg.c
     ../test/config/Dcm_Cfg.c
     test_dcm.c)

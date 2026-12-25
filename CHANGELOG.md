@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- 主机测试的 `Dcm_Cfg.c`、`Dcm_Cfg.h` 改为 `casting`（0.6.2）由 `test/config/dcm.rkt` 生成的输出，不再手写；生成命令写在 `dcm.rkt` 的头注释里。
+
 ### Added
 
 - `Dcm` 服务端第一批服务：0x10 会话控制、0x11 ECU 复位、0x22 按 ID 读数据、0x27 安全访问、0x3E testerPresent、0x14 清除 DTC；`Dcm_Dsl`（会话、安全等级、S3、缓冲区、经 `PduR` 的收发）与 `Dcm_Dsp`（服务表分发、会话与安全位掩码、功能寻址过滤、子功能抑制）分层；应用回调在 `Dcm_Cbk.h`，处理函数在 `Dcm_Services.h` 由配置绑定。
