@@ -54,3 +54,24 @@ target_include_directories(chassis_dcm_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/
 target_link_libraries(chassis_dcm_test PRIVATE chassis_core)
 
 add_test(NAME chassis_dcm_tests COMMAND chassis_dcm_test)
+# The secure onboard communication has its own small configuration: one
+# secured receive PDU, one secured transmit PDU and one gateway transmit PDU.
+add_executable(chassis_secoc_test
+    harness.c
+    main_secoc.c
+    stubs/CanSm_Stub.c
+    stubs/Dcm_Stub.c
+    ../ports/host/Can_Host.c
+    ../ports/host/Crypto_Sw.c
+    config/secoc/Can_Cfg.c
+    config/secoc/CanIf_Cfg.c
+    config/secoc/PduR_Cfg.c
+    config/secoc/SecOC_Cfg.c
+    ${CHASSIS_CONFIG_DIR}/CanTp_Cfg.c
+    test_secoc.c)
+
+target_include_directories(chassis_secoc_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/config/secoc ${CMAKE_CURRENT_SOURCE_DIR}/config
+    ${CMAKE_CURRENT_SOURCE_DIR}/stubs ${CMAKE_CURRENT_SOURCE_DIR}/../ports/host)
+target_link_libraries(chassis_secoc_test PRIVATE chassis_core)
+
+add_test(NAME chassis_secoc_tests COMMAND chassis_secoc_test)

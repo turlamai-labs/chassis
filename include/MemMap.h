@@ -167,3 +167,11 @@
 #ifdef CRYPTO_STOP_SEC_CODE
 #undef CRYPTO_STOP_SEC_CODE
 #endif
+
+#ifdef SECOC_START_SEC_CODE
+#undef SECOC_START_SEC_CODE
+#endif
+
+#ifdef SECOC_STOP_SEC_CODE
+#undef SECOC_STOP_SEC_CODE
+#endif

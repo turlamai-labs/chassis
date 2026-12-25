@@ -63,6 +63,12 @@
 | SRS_Crypto_00006 | 同一时刻只运行一个分段哈希：`Crypto_HashStart` 二次调用、哈希进行中的 `Crypto_Sha256`、未开始时的 `Crypto_HashUpdate`/`Crypto_HashFinish` 报告 `CRYPTO_E_BUSY` | `sha256_single_and_multi_part` |
 | SRS_Crypto_00007 | `Crypto_KeyDerive` 以 HMAC-SHA-256（主密钥，Info）的前 L 字节派生新密钥：主密钥须有 `CRYPTO_KEY_USAGE_DERIVE` 位，派生密钥不得带 `CRYPTO_KEY_USAGE_EXPORT` 位，目标槽须空闲，结果只取决于主密钥与 Info | `key_derive_is_deterministic_and_bound_to_the_master` |
 | SRS_Crypto_00008 | 引擎缺少某个算法时对应服务报告 `CRYPTO_E_NOT_SUPPORTED`，引擎返回失败报告 `CRYPTO_E_ENGINE_FAILED` | `engine_without_an_algorithm_reports_not_supported` |
+| SRS_SecOC_00001 | `SecOC_Init` 检查配置（新鲜值长度 1..4、认证信息长度为 4..16 的偶数、收发表无重复标识、缓冲区容纳最长报文），不合法报告 `SECOC_E_INIT_FAILED` 并保持未初始化；初始化把发送计数清零、接收状态置为未校验 | `configuration_rules_are_checked_at_init` |
+| SRS_SecOC_00002 | 发送：`SecOC_IfTransmit` 在认证 PDU 后附加新鲜值的低字节和截断的 AES-CMAC；MAC 的输入是数据标识、完整新鲜值和认证 PDU；每个 PDU 的计数在每次发送后加一；报文超过配置长度报告 `SECOC_E_INVALID_LENGTH`，密钥服务失败报告 `SECOC_E_CRYPTO_FAILURE`；受保护 PDU 经 `PduR_SecOCTransmit` 交给总线接口 | `transmit_builds_the_secured_pdu` |
+| SRS_SecOC_00003 | 接收：`SecOC_RxIndication` 只把收到的受保护 PDU 拷贝进该 PDU 的缓冲区（每个 PDU 一个，第二个未校验的报文丢弃），长度不足或超长直接判为失败；`SecOC_MainFunction` 重建完整新鲜值并校验 | `receive_verifies_and_forwards_the_authentic_pdu`、`second_frame_before_the_verification_is_dropped`、`malformed_frames_fail_without_a_verification` |
+| SRS_SecOC_00004 | 校验：接收方以上一次接受的新鲜值为基准重建完整值，低于或等于上一次接受值的报文、被篡改的报文、用其他密钥保护的报文都判为失败并丢弃；认证信息恒定时间比较；通过校验的认证 PDU 经 `PduR_SecOCIfRxIndication` 交给路由表指定的模块 | `replay_tamper_and_other_key_are_rejected` |
+| SRS_SecOC_00005 | `SecOC_VerificationStatus` 返回某个接收 PDU 的最近一次校验结果（未校验、成功、失败）；未初始化、空指针、未知标识报告开发错误 | `services_report_development_errors` |
+| SRS_PduR_00006 | `PduR_SecOCTransmit` 与 `PduR_SecOCIfRxIndication` 按（来源、标识）路由受保护 PDU 与认证 PDU；CAN 接口的接收指示与发送确认按路由交给 `SecOC_RxIndication`、`SecOC_TxConfirmation` | `test_secoc.c` |
 | SRS_CanTp_00001 | 栈按 ISO 15765-2 提供单帧和多帧的发送与接收，支持标准和扩展寻址 | `test_cantp.c` |
 | SRS_CanTp_00002 | 发送：`CanTp_Transmit` 按长度发出单帧或首帧，首帧之后按接收方的流控帧（块大小、STmin）发送连续帧，每帧都等待 CAN 接口的确认 | `multi_frame_transmission_respects_block_size_and_stmin` |
 | SRS_CanTp_00003 | 接收：首帧到达时向上层申请缓冲区，申请不到时回复 OVFL 并丢弃；缓冲区分块消费，每块结束发 CTS 流控帧 | `multi_frame_reception_sends_flow_control_per_block`、`upper_layer_overflow_answers_with_flow_control_overflow` |
