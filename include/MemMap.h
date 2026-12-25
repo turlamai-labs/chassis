@@ -175,3 +175,11 @@
 #ifdef SECOC_STOP_SEC_CODE
 #undef SECOC_STOP_SEC_CODE
 #endif
+
+#ifdef IDSM_START_SEC_CODE
+#undef IDSM_START_SEC_CODE
+#endif
+
+#ifdef IDSM_STOP_SEC_CODE
+#undef IDSM_STOP_SEC_CODE
+#endif
