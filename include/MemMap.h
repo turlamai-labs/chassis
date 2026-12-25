@@ -306,3 +306,23 @@
 #ifdef BRIDGE_STOP_SEC_CONST_UNSPECIFIED
 #undef BRIDGE_STOP_SEC_CONST_UNSPECIFIED
 #endif
+
+/* Time-triggered scheduling (Os) */
+
+/* Executable code */
+#ifdef OS_START_SEC_CODE
+#undef OS_START_SEC_CODE
+#endif
+
+#ifdef OS_STOP_SEC_CODE
+#undef OS_STOP_SEC_CODE
+#endif
+
+/* Tasks and schedule tables of the configuration */
+#ifdef OS_START_SEC_CONST_UNSPECIFIED
+#undef OS_START_SEC_CONST_UNSPECIFIED
+#endif
+
+#ifdef OS_STOP_SEC_CONST_UNSPECIFIED
+#undef OS_STOP_SEC_CONST_UNSPECIFIED
+#endif

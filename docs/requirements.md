@@ -112,3 +112,14 @@
 | SRS_Bridge_00008 | 序号：接收方记录期望的下一个序号，序号不连续的帧计入 `FramesOutOfSequence` 但照常交付；序号在 0xFFFF 回绕 | `out_of_sequence_frames_are_counted_not_dropped` |
 | SRS_Bridge_00009 | E2E：`Bridge_SetProtection` 安装一对保护/校验钩子（成对，否则报告 `BRIDGE_E_PARAM_POINTER`）；发送时钩子把尾部追加到负载之后并置 E2E 标志，接收时校验失败的帧计入 `FramesUnprotected` 且不交付 | `protection_appends_and_checks_a_trailer` |
 | SRS_Bridge_00010 | 统计与异常：`Bridge_GetStatistics` 返回已发、已收、损坏、乱序、溢出字节、被拒通道、保护失败七类计数；接收环放不下的字节计入 `BytesOverflown` 并丢弃环内不完整的内容 | `full_receive_buffer_drops_what_it_holds` |"))
+| SRS_Os_00001 | 配置：任务表（函数体、优先级、WCET 节拍数、最大待执行数）和调度表（长度、按节拍升序的到期点）由 casting 生成；到期点的节拍在 1 到表长之间且严格递增，任务号在任务表内 | `init_rejects_a_broken_configuration` |
+| SRS_Os_00002 | 初始化：`Os_Init` 校验配置，任一项不成立（空指针、无任务体、最大待执行数为零、表长为零、到期点为空、节拍越界或未排序、任务号越界）返回 E_NOT_OK 并报告 `OS_E_PARAM_CONFIG`；通过后计数器为零、所有表 STOPPED、无待执行激活；`Os_DeInit` 后所有服务返回 E_NOT_OK，中断和主函数不做任何事 | `init_rejects_a_broken_configuration`、`development_errors_are_reported` |
+| SRS_Os_00003 | 计数器：`Os_IncrementCounter` 每次使计数器加一；`Os_GetCounterValue` 读出计数器 | `counter_and_timing_reads` |
+| SRS_Os_00004 | 激活：`Os_ActivateTask` 和到期点都使任务的待执行数加一，第一次从零起记下激活时的计数器值；待执行数已达上限的激活丢失并计入 `LostActivations`，同时报告一次 `OS_TIMING_LOST` | `activations_beyond_the_maximum_are_lost` |
+| SRS_Os_00005 | 到期点：运行中的表每经过一个节拍，与该节拍相等的到期点激活各自的任务；表走到长度时计一个周期并回到节拍零 | `expiry_points_activate_their_tasks`、`table_repeats_after_its_duration` |
+| SRS_Os_00006 | 表切换：`Os_NextScheduleTable` 把当前表置为 WAITING、下一张表置为 NEXT；当前表走完本周期后变为 STOPPED、下一张表从节拍零开始；同一张表或未运行/未停止的表返回 E_NOT_OK | `next_table_takes_over_at_the_end_of_the_cycle`、`stop_and_status_services` |
+| SRS_Os_00007 | 执行顺序：`Os_MainFunction` 执行所有待执行的激活，优先级高者先执行，同一任务按到达顺序，每个激活执行一次 | `pending_tasks_run_by_priority` |
+| SRS_Os_00008 | 时序监控：每次执行用计数器量出占用节拍，超过任务的 WCET（为 0 不检查）计一次超时并报告 `OS_TIMING_OVERRUN`；激活到开始执行的延迟超过配置限值计一次迟到并报告 `OS_TIMING_LATE`；`Os_GetTaskTiming` 读出执行数、最长占用、超时、迟到、丢失五项计数 | `overrun_and_late_runs_are_reported`、`counter_and_timing_reads` |
+| SRS_Os_00009 | 启动：`Os_StartScheduleTable` 从下一节拍起开始；`Os_StartScheduleTableSync` 等计数器到达给定的绝对节拍才开始；表已运行（含 WAITING/NEXT）时返回 E_NOT_OK | `sync_start_waits_for_the_start_tick`、`stop_and_status_services` |
+| SRS_Os_00010 | 停止与状态：`Os_StopScheduleTable` 把表置为 STOPPED，若它在等待下一张表，下一张表一并置为 STOPPED；`Os_GetScheduleTableStatus` 返回 STOPPED/RUNNING/WAITING/NEXT | `stop_and_status_services` |
+| SRS_Os_00011 | 开发错误：未初始化报告 `OS_E_UNINIT`，空指针报告 `OS_E_PARAM_POINTER`，任务号或表号越界报告 `OS_E_PARAM_TASK`/`OS_E_PARAM_TABLE`，状态不允许报告 `OS_E_STATE`，均返回 E_NOT_OK | `development_errors_are_reported` |
