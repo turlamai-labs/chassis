@@ -55,6 +55,14 @@ docs/          规范、架构、需求、路线
 
 `Dem`（`src/core/Dem/Dem.c`）为配置表里的每个事件（`Dem_EventType`，一个 DTC）保存一个 ISO 14229-1 的状态字节。状态只由四件事驱动：事件报告（`Dem_SetEventStatus`，FAILED 置位失败位与 pending/confirmed，PASSED 清 testFailed）、操作周期开始（`Dem_OperationCycleStart`，忘掉上周期失败、标记本周期未测试）、清除 DTC（`Dem_ClearDTC`，0xFFFFFF 全清，否则按组匹配）、初始化（`Dem_Init` 置 0x50）。读取接口是 `Dem_GetDTCStatusAvailability`、`Dem_GetNumberOfDTCByStatusMask` 与 `Dem_GetDTCByStatusMask`，`Dcm` 的 0x19 与 0x14 直接建立在它们之上。`Dem` 不决定事件是否失败，判定在应用或 `FiM` 里；它只记录结果。持久化（NvM 里的冻结帧）在 `NvM` 之后接入。
 
+## 存储（Fls、Fee、NvM）
+
+`Fls`（`include/Fls.h`）只是驱动接口：扇区擦除、按页编程、读、比较，作业结果经 `Fls_GetJobResult`。芯片移植层实现它；主机参考实现在 `ports/host/Fls_Host.c`，作业在服务调用内完成，编程只清位。
+
+`Fee`（`src/core/Fee/Fee.c`）在 Fls 之上模拟 EEPROM：区域分成等大扇区，每个扇区一个头页（标记、序列号、CRC）。一个块的一次写入是一条记录：头页（块号、长度、数据 CRC16、头 CRC8、状态字节）加按页对齐的数据，追加到活动扇区；同一块以最新记录为准，字节未变时不写。活动扇区放不下时回收：擦除下一扇区、复制所有有效记录、擦除其余扇区，序列号递增，所以磨损分散在扇区上。`Fee_Init` 扫描重建索引，断电不会丢数据：最坏情况是最后一次写未完成，该记录头校验失败而被忽略。`Fee_InvalidateBlock` 只清一个字节。Fee 的作业是同步完成的，这是与 AUTOSAR 的有意差别。
+
+`NvM`（`src/core/NvM/NvM.c`）把块映射到同号的 Fee 块（描述符的 `NvMNvramBlockIdentifier` 必须等于它在表中的位置加一，`NvM_Init` 校验这一点）：请求入队，`NvM_MainFunction` 执行（先写后读，各一个），状态经 `NvM_GetErrorStatus` 读取，作业结束调用配置的回调。数据完整性由 Fee 记录头里的 CRC 保证，NvM 不另存 CRC。描述符可指定一个冗余 Fee 块（写两份、读有效的那份）和初值（启动后从未写过且 Fee 无数据时复制）。FBL 复用 `Fls` 直接擦写应用区。
+
 ## 诊断（Dcm）
 
 `Dcm` 按 ISO 14229 实现 ECU 侧的 UDS 服务，分三层，各占一个源文件，上层只向下层调用：

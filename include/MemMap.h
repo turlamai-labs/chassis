@@ -135,3 +135,27 @@
 #ifdef DEM_STOP_SEC_CODE
 #undef DEM_STOP_SEC_CODE
 #endif
+
+#ifdef FLS_START_SEC_CODE
+#undef FLS_START_SEC_CODE
+#endif
+
+#ifdef FLS_STOP_SEC_CODE
+#undef FLS_STOP_SEC_CODE
+#endif
+
+#ifdef FEE_START_SEC_CODE
+#undef FEE_START_SEC_CODE
+#endif
+
+#ifdef FEE_STOP_SEC_CODE
+#undef FEE_STOP_SEC_CODE
+#endif
+
+#ifdef NVM_START_SEC_CODE
+#undef NVM_START_SEC_CODE
+#endif
+
+#ifdef NVM_STOP_SEC_CODE
+#undef NVM_STOP_SEC_CODE
+#endif
