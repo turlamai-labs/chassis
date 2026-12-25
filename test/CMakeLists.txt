@@ -33,6 +33,8 @@ add_executable(chassis_test
     test_cantp.c
     test_canif.c
     test_pdur.c
+    test_com.c
+    config/Com_Cfg.c
     test_ethif.c
     test_tcpip.c
     test_mem.c
@@ -64,6 +66,7 @@ add_test(NAME chassis_unit_tests COMMAND chassis_test)
 add_executable(chassis_dcm_test
     harness.c
     main_dcm.c
+    stubs/Com_Cbk_Stub.c
     stubs/CanSm_Stub.c
     stubs/Dcm_Cbk_Stub.c
     stubs/NvM_Test_Cbk.c
@@ -98,6 +101,7 @@ add_test(NAME chassis_dcm_tests COMMAND chassis_dcm_test)
 add_executable(chassis_secoc_test
     harness.c
     main_secoc.c
+    stubs/Com_Cbk_Stub.c
     stubs/CanSm_Stub.c
     stubs/Dcm_Stub.c
     ../ports/host/Can_Host.c

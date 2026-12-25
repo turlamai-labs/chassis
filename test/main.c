@@ -58,6 +58,10 @@ extern const unsigned int Test_EntryCount_Bridge;
 extern const Test_Entry Test_Entries_Os[];
 extern const unsigned int Test_EntryCount_Os;
 
+/** Test list of test_com.c. */
+extern const Test_Entry Test_Entries_Com[];
+extern const unsigned int Test_EntryCount_Com;
+
 /** Test list of test_idsm.c. */
 extern const Test_Entry Test_Entries_IdsM[];
 extern const unsigned int Test_EntryCount_IdsM;
@@ -99,6 +103,7 @@ int main(void)
     run_list(Test_Entries_Bridge, Test_EntryCount_Bridge);
 #endif
     run_list(Test_Entries_Os, Test_EntryCount_Os);
+    run_list(Test_Entries_Com, Test_EntryCount_Com);
     run_list(Test_Entries_IdsM, Test_EntryCount_IdsM);
     run_list(Test_Entries_Fbl, Test_EntryCount_Fbl);
 

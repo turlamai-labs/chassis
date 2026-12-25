@@ -14,8 +14,10 @@
  *   The module has no state besides the table and the result of the
  *   initialization check; it never stores a PDU. The secure onboard
  *   communication is both a source (PduR_SecOCTransmit, PduR_SecOCIfRxIndication)
- *   and a destination of routes.
- * @srs SRS_PduR_00001 SRS_PduR_00002 SRS_PduR_00003 SRS_PduR_00004 SRS_PduR_00005 SRS_PduR_00006
+ *   and a destination of routes. The signal layer is a source of application
+ *   I-PDUs (PduR_ComTransmit) and a destination of received frames and
+ *   confirmations (Com_RxIndication, Com_TxConfirmation).
+ * @srs SRS_PduR_00001 SRS_PduR_00002 SRS_PduR_00003 SRS_PduR_00004 SRS_PduR_00005 SRS_PduR_00006 SRS_PduR_00007
  * @copyright Copyright (c) 2026 Ren Ji (ren.ji). All rights reserved.
  * @author ren.ji
  * @version 0.1.0
@@ -31,6 +33,7 @@
 #include "CanTp.h"
 #include "SecOC.h"
 #include "DoIP.h"
+#include "Com.h"
 #include "PduR.h"
 #include "PduR_Cfg.h"
 
@@ -194,9 +197,13 @@ void PduR_CanIfRxIndication(PduIdType CanIfRxPduId, const PduInfoType * PduInfoP
         {
             SecOC_RxIndication(route->DestPduId, PduInfoPtr);
         }
+        else if (route->DestModule == PDUR_DEST_COM)
+        {
+            Com_RxIndication(route->DestPduId, PduInfoPtr);
+        }
         else
         {
-            /* A frame goes to a transport protocol or to the secure onboard communication; the diagnostic manager only receives complete N-SDUs. */
+            /* A frame goes to a transport protocol, to the secure onboard communication or to the signal layer; the diagnostic manager only receives complete N-SDUs. */
             PduR_reportDetError(0x03U, PDUR_E_INVALID_ID);
         }
     }
@@ -225,11 +232,61 @@ void PduR_CanIfTxConfirmation(PduIdType CanIfTxPduId, Std_ReturnType Result)
         {
             SecOC_TxConfirmation(route->DestPduId, Result);
         }
+        else if (route->DestModule == PDUR_DEST_COM)
+        {
+            Com_TxConfirmation(route->DestPduId, Result);
+        }
         else
         {
             PduR_reportDetError(0x04U, PDUR_E_INVALID_ID);
         }
     }
+}
+
+Std_ReturnType PduR_ComTransmit(PduIdType ComTxPduId, const PduInfoType * PduInfoPtr)
+{
+    Std_ReturnType result = E_NOT_OK;
+    const PduR_RouteType * route;
+
+    if (PduR_Config == NULL_PTR)
+    {
+        PduR_reportDetError(0x11U, PDUR_E_UNINIT);
+    }
+    else if (PduInfoPtr == NULL_PTR)
+    {
+        PduR_reportDetError(0x11U, PDUR_E_PARAM_POINTER);
+    }
+    else
+    {
+        route = PduR_findRoute(PDUR_SOURCE_COM_TX, ComTxPduId);
+        if (route == NULL_PTR)
+        {
+            PduR_reportDetError(0x11U, PDUR_E_INVALID_ID);
+        }
+        else
+        {
+            switch (route->DestModule)
+            {
+                case PDUR_DEST_CANIF:
+                    result = CanIf_Transmit(route->DestPduId, PduInfoPtr);
+                    break;
+                case PDUR_DEST_CANTP:
+                    result = CanTp_Transmit(route->DestPduId, PduInfoPtr);
+                    break;
+                case PDUR_DEST_SECOC:
+                    result = SecOC_IfTransmit(route->DestPduId, PduInfoPtr);
+                    break;
+                case PDUR_DEST_DCM:
+                case PDUR_DEST_DOIP:
+                case PDUR_DEST_COM:
+                default:
+                    /* The signal layer is the source of application I-PDUs; it is not a destination of a transmit request. */
+                    PduR_reportDetError(0x11U, PDUR_E_INVALID_ID);
+                    break;
+            }
+        }
+    }
+    return result;
 }
 
 BufReq_ReturnType PduR_CanTpStartOfReception(PduIdType CanTpRxSduId, const PduInfoType * Info,
@@ -447,9 +504,13 @@ void PduR_SecOCIfRxIndication(PduIdType SecOCRxPduId, const PduInfoType * PduInf
             /* Gateway: the verified I-PDU leaves the ECU on another bus. */
             (void)CanIf_Transmit(route->DestPduId, PduInfoPtr);
         }
+        else if (route->DestModule == PDUR_DEST_COM)
+        {
+            Com_RxIndication(route->DestPduId, PduInfoPtr);
+        }
         else
         {
-            /* An authentic I-PDU of the interface type goes to a bus interface; the communication module follows later. */
+            /* An authentic I-PDU of the interface type goes to a bus interface or to the signal layer. */
             PduR_reportDetError(0x0BU, PDUR_E_INVALID_ID);
         }
     }
