@@ -13,6 +13,7 @@
 目标：雷达控制器上，通过 CAN 完成一次 UDS 诊断和一次刷写。
 
 1. `Osal` 主机移植和 AM261x 移植接口（任务、中断、临界区）。
+1b. `Os`（#33）：确定性调度——计数器、调度表、到期点激活任务、按优先级执行、WCET/迟到/丢失监控、同步启动。已完成：`include/Os.h`、`src/os/Os.c`、`test/config/Os_Cfg.*`、`test/test_os.c`（11 个用例）、SRS_Os_00001–00011；时间基（StbM、EthTSyn）另立。
 2. `CanTp`（ISO 15765-2）、`Can` 驱动接口、`CanIf`、`PduR`：均已按标准重新实现并配主机单元测试，`test_cantp.c` 已在真实的 `CanIf`、`PduR` 和主机参考驱动上运行。
 3. `Dcm` 服务端第一批服务：0x10、0x11、0x22、0x27、0x28、0x2E、0x31、0x3E、0x14；`Dcm` 客户端（`Dcm_DiagRequest` 一类的请求接口），供测试、刷写工具和网关转发使用。
 4. `Fls` 驱动接口、`Fee`、`NvM`。

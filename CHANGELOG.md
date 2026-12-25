@@ -6,6 +6,7 @@
 
 ### Added
 
+- `Os`：确定性调度——由系统定时器中断推进的计数器、调度表（长度 + 按节拍升序的到期点）、到期点激活任务、主函数按优先级执行待执行的激活；WCET 超时、迟到、丢失三类时序违规计数并交给配置的回调；`Os_NextScheduleTable` 在周期末切换表，`Os_StartScheduleTableSync` 在绝对节拍同步启动；开发错误经 Det 报告。`test/config/Os_Cfg.*` 为样板配置，主机测试 `test/test_os.c`（11 个用例）。Closes #33。
 - `Eth` 驱动接口（AUTOSAR SWS Eth Driver）：控制器模式、链路速率与双工、MII 寄存器、物理地址过滤、按缓冲区交接的发送与推送的接收；`ports/host/Eth_Host.c` 是主机参考驱动。
 - `EthIf`（AUTOSAR SWS Eth Interface）：控制器模式与发送状态、链路和物理地址服务、带 VLAN 标签插入（发送）与就地剥离（接收）的发送缓冲区、按 EtherType 向配置的用户分发接收帧、发送确认回调；主机测试 `test/test_ethif.c`，配置样例在 `test/config/ethif`（手写，待 `casting` 生成）。
 - `TcpIp`（AUTOSAR SWS TcpIp）：套接字抽象，协议栈做成可插拔引擎（`TcpIp_EngineType`，对应 SWS 的 TCP/IP Stack adaptation 边界），引擎事件在 `TcpIp_MainFunction` 上报并转给 `SoAd`；服务 `Init`、`IpConfig`、`GetState`、`GetLocalAddr`、`Socket`、`Bind`、`Listen`、`Connect`、`JoinMulticast`、`Send`、`SendTo`、`Close`，接收只推送；`ports/host/TcpIp_Loopback.c` 是主机参考引擎，测试侧用 `TcpIp_Loop_Tester*` 连接、收发和关闭。
