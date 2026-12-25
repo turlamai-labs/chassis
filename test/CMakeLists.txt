@@ -35,6 +35,9 @@ add_executable(chassis_test
     test_pdur.c
     test_com.c
     config/Com_Cfg.c
+    test_stbm.c
+    config/StbM_Cfg.c
+    ../ports/host/StbM_Host.c
     test_ethif.c
     test_tcpip.c
     test_mem.c

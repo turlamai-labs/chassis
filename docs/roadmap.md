@@ -13,7 +13,7 @@
 目标：雷达控制器上，通过 CAN 完成一次 UDS 诊断和一次刷写。
 
 1. `Osal` 主机移植和 AM261x 移植接口（任务、中断、临界区）。
-1b. `Os`（#33）：确定性调度——计数器、调度表、到期点激活任务、按优先级执行、WCET/迟到/丢失监控、同步启动。已完成：`include/Os.h`、`src/os/Os.c`、`test/config/Os_Cfg.*`、`test/test_os.c`（11 个用例）、SRS_Os_00001–00011；时间基（StbM、EthTSyn）另立。
+1b. `Os`（#33）：确定性调度——计数器、调度表、到期点激活任务、按优先级执行、WCET/迟到/丢失监控、同步启动。已完成：`include/Os.h`、`src/os/Os.c`、`test/config/Os_Cfg.*`、`test/test_os.c`（11 个用例）、SRS_Os_00001–00011。时间基的 StbM 已完成（#38），EthTSyn 另立。
 2. `CanTp`（ISO 15765-2）、`Can` 驱动接口、`CanIf`、`PduR`：均已按标准重新实现并配主机单元测试，`test_cantp.c` 已在真实的 `CanIf`、`PduR` 和主机参考驱动上运行。
 3. `Dcm` 服务端第一批服务：0x10、0x11、0x22、0x27、0x28、0x2E、0x31、0x3E、0x14；`Dcm` 客户端（`Dcm_DiagRequest` 一类的请求接口），供测试、刷写工具和网关转发使用。
 4. `Fls` 驱动接口、`Fee`、`NvM`。
@@ -23,6 +23,8 @@
 验证：Vector 等现有栈的部分功能被逐一替换，每替换一个模块做一次台架回归。
 
 ## 阶段 2：通信与应用层支持
+
+0. `StbM`（#38，已完成）：同步时间基——纯/全局/本地时间基、按计数算时间、`StbM_BusSetGlobalTime` 的跳变与速率校正、同步超时监控、偏移、评分与状态；待补：`casting` 的 StbM 表、EthTSyn 的接入。
 
 1. `Com`（#36，已完成）：信号打包与解包（DBC 的小端/大端锯齿编号、更新位、符号扩展）、发送模式与传输属性、I-PDU 组、接收超时监控与失效值，`PduR` 的 `com-tx` 源与 `com` 目标；待补：`casting` 的 Com 表（由 DBC 生成，另立 issue）、与 `SecOC` 受保护信号、信号级限流。
 2. `Dem`：DTC 状态管理、冻结帧、扩展数据记录，与故障码表联动。

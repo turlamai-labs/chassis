@@ -351,3 +351,11 @@
 #ifdef COM_STOP_SEC_CODE
 #undef COM_STOP_SEC_CODE
 #endif
+
+#ifdef STBM_START_SEC_CODE
+#undef STBM_START_SEC_CODE
+#endif
+
+#ifdef STBM_STOP_SEC_CODE
+#undef STBM_STOP_SEC_CODE
+#endif
