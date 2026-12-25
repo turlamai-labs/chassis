@@ -36,7 +36,7 @@
 
 ## 阶段 4：以太网
 
-1. `Eth` 驱动接口、`EthIf`、`TcpIp`（本仓按 AUTOSAR SWS 实现，引擎用 lwIP）。
+1. `Eth` 驱动接口、`EthIf`、`TcpIp`（本仓按 AUTOSAR SWS 实现，引擎用 lwIP）。已完成 `Eth` 驱动接口（缓冲区交接、推送接收）与主机参考驱动、`EthIf`（模式、发送状态、VLAN 标签插入与剥离、按 EtherType 分发）及主机测试；`TcpIp` 待做。
 2. `SoAd`、`DoIP`：诊断和刷写走以太网。
 3. 按 OPEN Alliance TC8 的用例组织 `EthIf`、`TcpIp` 的主机单元测试。
 4. gPTP 时间同步。

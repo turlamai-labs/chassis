@@ -129,6 +129,32 @@
 #undef PDUR_STOP_SEC_CODE
 #endif
 
+/* Ethernet driver interface (Eth) */
+#ifdef ETH_START_SEC_CODE
+#undef ETH_START_SEC_CODE
+#endif
+
+#ifdef ETH_STOP_SEC_CODE
+#undef ETH_STOP_SEC_CODE
+#endif
+
+/* Ethernet interface (EthIf) */
+#ifdef ETHIF_START_SEC_CODE
+#undef ETHIF_START_SEC_CODE
+#endif
+
+#ifdef ETHIF_STOP_SEC_CODE
+#undef ETHIF_STOP_SEC_CODE
+#endif
+
+#ifdef ETHIF_START_SEC_VAR_ZERO_INIT_8
+#undef ETHIF_START_SEC_VAR_ZERO_INIT_8
+#endif
+
+#ifdef ETHIF_STOP_SEC_VAR_ZERO_INIT_8
+#undef ETHIF_STOP_SEC_VAR_ZERO_INIT_8
+#endif
+
 /* Diagnostic manager (Dcm) */
 
 /* Executable code */
