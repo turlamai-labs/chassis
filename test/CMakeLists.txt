@@ -12,6 +12,9 @@ add_executable(chassis_test
     stubs/CanSm_Stub.c
     stubs/NvM_Test_Cbk.c
     ../ports/host/Can_Host.c
+    ../ports/host/Eth_Host.c
+    config/ethif/Eth_Cfg.c
+    config/ethif/EthIf_Cfg.c
     ../ports/host/Fls_Host.c
     ../ports/host/Crypto_Sw.c
     ../ports/host/Crypto_Sw_P256.c
@@ -27,6 +30,7 @@ add_executable(chassis_test
     test_cantp.c
     test_canif.c
     test_pdur.c
+    test_ethif.c
     test_mem.c
     test_dem.c
     test_crypto.c
@@ -34,7 +38,7 @@ add_executable(chassis_test
     test_fbl.c
     ${CHASSIS_CONFIG_DIR}/IdsM_Cfg.c)
 
-target_include_directories(chassis_test PRIVATE ${CHASSIS_CONFIG_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/stubs
+target_include_directories(chassis_test PRIVATE ${CHASSIS_CONFIG_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/config/ethif ${CMAKE_CURRENT_SOURCE_DIR}/stubs
     ${CMAKE_CURRENT_SOURCE_DIR}/../ports/host)
 target_link_libraries(chassis_test PRIVATE chassis_core)
 
