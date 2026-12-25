@@ -53,6 +53,7 @@ add_library(chassis_core STATIC
     src/bus/TcpIp/TcpIp.c
     src/bus/SoAd/SoAd.c
     src/net/DoIP/DoIP.c
+    src/net/EthTSyn/EthTSyn.c
     src/tp/CanTp/CanTp_Rx.c
     src/tp/Bridge/Bridge.c
     src/os/Os.c
@@ -69,7 +70,7 @@ add_library(chassis_core STATIC
     src/core/Dcm/Dcm_Dsp.c)
 
 target_include_directories(chassis_core PUBLIC include)
-target_include_directories(chassis_core PRIVATE src src/tp/CanTp src/bus/CanIf src/bus/PduR src/bus/Com src/bus/EthIf src/bus/TcpIp src/bus/SoAd src/net/DoIP src/core/StbM src/core/WdgM src/core/FiM src/bus/CanNm src/core/Dem src/core/Dcm src/core/Fee src/core/NvM src/security/Crypto src/security/SecOC src/security/IdsM src/security/SecCert src/boot/Fbl)
+target_include_directories(chassis_core PRIVATE src src/tp/CanTp src/bus/CanIf src/bus/PduR src/bus/Com src/bus/EthIf src/bus/TcpIp src/bus/SoAd src/net/DoIP src/net/EthTSyn src/core/StbM src/core/WdgM src/core/FiM src/bus/CanNm src/core/Dem src/core/Dcm src/core/Fee src/core/NvM src/security/Crypto src/security/SecOC src/security/IdsM src/security/SecCert src/boot/Fbl)
 target_include_directories(chassis_core PRIVATE ${CHASSIS_CONFIG_DIR} ${CMAKE_SOURCE_DIR}/test/config/ethif ${CMAKE_SOURCE_DIR}/test/config/tcpip ${CMAKE_SOURCE_DIR}/test/config/doip)
 
 if(CHASSIS_BUILD_TESTS)
