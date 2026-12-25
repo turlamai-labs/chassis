@@ -16,7 +16,7 @@ This is proprietary software. All rights are reserved by Ren Ji (ren.ji). No lic
 | `src/tp/` | Transport protocols (CanTp, Bridge; LinTp and J1939Tp to come) |
 | `src/bus/` | Bus interfaces: CanIf, PduR now; LinIf, EthIf, Com to come |
 | `src/net/`, `src/os/`, `src/boot/` | Ethernet, OS abstraction, bootloader (to come) |
-| `ports/host/` | Reference host ports for unit tests and simulation (`Can_Host.c`, a software CAN controller; `Fls_Host.c`, a byte array that clears bits on programming; `Crypto_Sw.c`, the software crypto engine) |
+| `ports/host/` | Reference host ports for unit tests and simulation (`Can_Host.c`, a software CAN controller; `Fls_Host.c`, a byte array that clears bits on programming; `Crypto_Sw.c`, the software crypto engine; `Bridge_Udp.c`, the UDP link to the SoC) |
 | `test/` | Host unit tests, with `stubs/` (Dcm callbacks, Dcm stand-in for the transport tests, CanSm, the RAM blocks of NvM) and `config/` (`chassis-test.rkt`, the configuration of the tests, and the `<Module>_Cfg` files `casting` generates from it) |
 | `tools/` | `check-headers.rkt`, the comment standard checker; `crypto-tables.rkt`, recomputes the AES and SHA-256 constant tables of the host engine and compares them with the file; `joint-build.rkt`, regenerates `test/config` with a `casting` checkout, compares the files and runs the host tests on the output |
 | `docs/` | Coding standard, architecture, requirements, roadmap |
