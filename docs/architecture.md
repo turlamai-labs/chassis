@@ -30,7 +30,7 @@ src/
   core/        与总线无关的服务：Crc、Det、NvM、Fee、Dcm、Dem
   security/    信息安全服务：Crypto、SecOC、IdsM（按子目录分）
   bus/         Can、Lin、Eth 驱动及 CanIf、LinIf、EthIf、PduR、Com
-  tp/          CanTp、LinTp、J1939Tp
+  tp/          CanTp、LinTp、J1939Tp、Bridge
   net/         TcpIp 适配、SoAd、DoIP
   os/          Osal
   boot/        FBL（引导加载程序）
@@ -117,6 +117,30 @@ FBL 是独立的应用，复用本仓的 Can、CanIf、PduR、CanTp、Fls、Crc�
 应用镜像的格式（`Fbl_Types.h`，小端）：64 字节的头 + 负载 + 64 字节的 ECDSA P-256 签名（r‖s）。头的布局是：偏移 0 魔数 `CHASIMG\0`（8 字节）、8 格式版本 u16（=1）、10 头长度 u16（=64）、12 镜像长度 u32（头 + 负载，不含签名，8 的倍数）、16 安全版本 u32（防回滚计数）、20 标志 u32（bit0 置位表示镜像完整）、24 起保留 40 字节。签名覆盖 SHA-256(头‖负载)，由 `Crypto` 的分段哈希与 `Crypto_EcdsaVerify` 计算，设备里只放验签公钥（`Fbl_ConfigType.FblVerificationKeyId` 指定的密钥槽）。
 
 安全启动的流程：`Fbl_Init` 校验槽配置并把每个槽置为未验证 → 对每个槽调用 `Fbl_VerifyImage`：先检查头（魔数、版本、长度在槽内、完整标志、安全版本不低于配置回调给出的最小版本），再按 256 字节分块读出镜像做哈希，最后验签，结果记在槽里 → 对第一个验证通过的槽调用 `Fbl_StartApplication`，由项目的启动回调跳转到入口；全部失败则留在 FBL 等待刷写。A/B 两个槽时，第一个槽损坏，第二个槽的完整镜像仍能启动。防回滚的最小安全版本由项目回调提供（一次性可编程位或受保护的 Fee 块），本模块不规定其存储方式。
+
+## 与 SoC 的片间链路（Bridge）
+
+`Bridge` 把 MCU 与同一 ECU 内 SoC（跑 powertrain）之间的字节管道（共享内存、SPI、UART 或以太网）变成一条可校验的帧链路：一条帧携带一条完整的 SOME/IP 报文或一块原始数据。MCU 上的使用者有两类：作为代理的 `Dcm` 客户端（把诊断请求转发给 SoC 上的服务）和作为骨架的 `Fbl`（接收 SoC 的 `Ucm` 经链路送来的 MCU 镜像块）。
+
+信封（两端共用，版本 1）：
+
+| 偏移 | 长度 | 字段 |
+|---|---|---|
+| 0 | 4 | 起点 `B5 5A C3 3C` |
+| 4 | 1 | 版本 `0x01` |
+| 5 | 1 | 标志：bit0 负载带 E2E 尾部，bit1 原始数据块；其余为 0 |
+| 6 | 2 | 通道：SOME/IP 服务号或原始数据通道号，大端 |
+| 8 | 2 | 负载长度（1..`BRIDGE_PAYLOAD_MAX`，含 E2E 尾部），大端 |
+| 10 | 2 | 序号，每帧加一，0xFFFF 回绕，大端 |
+| 12 | 8 | 发送方的同步时间（纳秒），无时基为 0，大端 |
+| 20 | n | 负载（SOME/IP 报文，或原始数据 + 可选 E2E 尾部） |
+| 20+n | 4 | CRC32（IEEE 802.3，反射多项式 0xEDB88320，初值 0xFFFFFFFF，结果取反），覆盖版本到负载末尾，大端 |
+
+`Crc` 模块提供的是 AUTOSAR 的 CRC32（`0x04C11DB7`，高位先行），与 SOME/IP TP 和以太网用的不是同一个变体，所以 `Bridge.c` 自带一个逐位的 IEEE 802.3 循环；powertrain 的 `Crc` 直接给出同一结果。两个仓库的单元测试用同一条“黄金帧”（通道 0x8100、负载 `123456789`、时间戳 0x0102030405060708，CRC `c9cbce8f`）锁定线上的字节。
+
+接收方把字节放进一个环，从环头解析：帧前不是起点的字节直接丢弃；头部不合法或 CRC 不符的帧只丢掉一个字节，解析器从坏帧起点之后继续寻找，紧随其后的合法帧仍能收到。序号只用来计数（丢失和乱序），不丢弃帧：UDP 这类数据报传输本来就可能丢帧。可选的一对 E2E 钩子由项目安装（powertrain 用 Profile 1），尾部跟在负载之后、CRC 之内。
+
+传输是两个回调：写回调发一帧，读回调由 `Bridge_MainFunction` 轮询；中断驱动的传输直接调用 `Bridge_Receive`。`ports/host/Bridge_Udp.c` 是开发主机上的参考传输：两端各绑一个 UDP 端口、向对端端口发数据报，是 powertrain 的 SoC 端在同一台主机上联调时的默认传输。路由表是 casting 生成的静态表（`Bridge_RoutesConfig`），每一项是通道号和方向。
 
 ## 配置工具
 

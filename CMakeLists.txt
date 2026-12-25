@@ -45,6 +45,7 @@ add_library(chassis_core STATIC
     src/bus/CanIf/CanIf.c
     src/bus/PduR/PduR.c
     src/tp/CanTp/CanTp_Rx.c
+    src/tp/Bridge/Bridge.c
     src/core/Dem/Dem.c
     src/core/Fee/Fee.c
     src/core/NvM/NvM.c
@@ -58,7 +59,7 @@ add_library(chassis_core STATIC
     src/core/Dcm/Dcm_Dsp.c)
 
 target_include_directories(chassis_core PUBLIC include)
-target_include_directories(chassis_core PRIVATE src src/tp/CanTp src/bus/CanIf src/bus/PduR src/core/Dem src/core/Dcm src/core/Fee src/core/NvM src/security/Crypto src/security/SecOC src/security/IdsM src/security/SecCert src/boot/Fbl)
+target_include_directories(chassis_core PRIVATE src src/tp/Bridge src/tp/CanTp src/bus/CanIf src/bus/PduR src/core/Dem src/core/Dcm src/core/Fee src/core/NvM src/security/Crypto src/security/SecOC src/security/IdsM src/security/SecCert src/boot/Fbl)
 target_include_directories(chassis_core PRIVATE ${CHASSIS_CONFIG_DIR})
 
 if(CHASSIS_BUILD_TESTS)
