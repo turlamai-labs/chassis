@@ -147,8 +147,11 @@
     (tx-pdu sensor (data-id #x0102) (key 0) (freshness-length 2) (auth-length 8) (max-length 8))
     (rx-pdu sensor (data-id #x0102) (key 0) (freshness-length 2) (auth-length 8) (max-length 8)))
   (module IdsM
-    ;; Declares the reaction callback named below.
+    ;; Declares the reaction callback named below and the macros of the
+    ;; controllers and PDUs the rules refer to.
     (header "IdsM_Test_Cbk.h")
+    (header "CanIf_Cfg.h")
+    (header "SecOC_Cfg.h")
     (IdsMReaction IdsM_Test_Reaction)
     (bus-off storm (controller CANIF_CONTROLLER_CANC) (max-count 3) (window 10))
     (unexpected-frame stray (controller CANIF_CONTROLLER_CANC) (max-count 2) (window 5))

@@ -4,8 +4,6 @@
 
 #include "Std_Types.h"
 #include "IdsM_Types.h"
-#include "CanIf_Cfg.h"
-#include "SecOC_Cfg.h"
 
 #define IDSM_DEV_ERROR_DETECT STD_ON
 #define IDSM_REACTION IdsM_Test_Reaction

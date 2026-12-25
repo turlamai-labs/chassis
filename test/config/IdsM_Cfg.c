@@ -2,6 +2,8 @@
 #include "IdsM.h"
 #include "IdsM_Cfg.h"
 #include "IdsM_Test_Cbk.h"
+#include "CanIf_Cfg.h"
+#include "SecOC_Cfg.h"
 
 /* Bus-off rule of the intrusion detection system manager. */
 const IdsM_ControllerRuleType IdsM_BusOffRules[IDSM_BUS_OFF_RULE_COUNT] =
