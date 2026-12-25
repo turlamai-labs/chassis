@@ -359,3 +359,11 @@
 #ifdef STBM_STOP_SEC_CODE
 #undef STBM_STOP_SEC_CODE
 #endif
+
+#ifdef CANNM_START_SEC_CODE
+#undef CANNM_START_SEC_CODE
+#endif
+
+#ifdef CANNM_STOP_SEC_CODE
+#undef CANNM_STOP_SEC_CODE
+#endif

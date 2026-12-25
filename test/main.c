@@ -62,6 +62,10 @@ extern const unsigned int Test_EntryCount_Os;
 extern const Test_Entry Test_Entries_Com[];
 extern const unsigned int Test_EntryCount_Com;
 
+/** Test list of test_cannm.c. */
+extern const Test_Entry Test_Entries_CanNm[];
+extern const unsigned int Test_EntryCount_CanNm;
+
 /** Test list of test_stbm.c. */
 extern const Test_Entry Test_Entries_StbM[];
 extern const unsigned int Test_EntryCount_StbM;
@@ -109,6 +113,7 @@ int main(void)
     run_list(Test_Entries_Os, Test_EntryCount_Os);
     run_list(Test_Entries_Com, Test_EntryCount_Com);
     run_list(Test_Entries_StbM, Test_EntryCount_StbM);
+    run_list(Test_Entries_CanNm, Test_EntryCount_CanNm);
     run_list(Test_Entries_IdsM, Test_EntryCount_IdsM);
     run_list(Test_Entries_Fbl, Test_EntryCount_Fbl);
 

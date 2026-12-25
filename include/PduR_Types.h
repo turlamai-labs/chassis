@@ -42,7 +42,8 @@ typedef enum
     PDUR_SOURCE_SECOC_RX,     /* Authentic I-PDU the secure onboard communication verified. */
     PDUR_SOURCE_DOIP_RX,      /* Diagnostic message the DoIP server received. */
     PDUR_SOURCE_DOIP_TX,      /* Diagnostic answer the DoIP server sent. */
-    PDUR_SOURCE_COM_TX         /* I-PDU the signal layer wants to send. */
+    PDUR_SOURCE_COM_TX,        /* I-PDU the signal layer wants to send. */
+    PDUR_SOURCE_CANNM_TX       /* NM PDU the CAN network management wants to send. */
 } PduR_SourceType;
 
 /**
@@ -55,7 +56,8 @@ typedef enum
     PDUR_DEST_DCM,             /* Diagnostic manager: Dcm_RxIndication, Dcm_TxConfirmation, reception and copy services. */
     PDUR_DEST_SECOC,           /* Secure onboard communication: SecOC_RxIndication, SecOC_TxConfirmation. */
     PDUR_DEST_DOIP,            /* DoIP server: DoIP_Transmit, DoIP_TxConfirmation. */
-    PDUR_DEST_COM              /* Signal layer: Com_RxIndication, Com_TxConfirmation. */
+    PDUR_DEST_COM,             /* Signal layer: Com_RxIndication, Com_TxConfirmation. */
+    PDUR_DEST_CANNM            /* CAN network management: CanNm_RxIndication, CanNm_TxConfirmation. */
 } PduR_DestinationModuleType;
 
 /**

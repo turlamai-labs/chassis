@@ -28,7 +28,7 @@
 
 1. `Com`（#36，已完成）：信号打包与解包（DBC 的小端/大端锯齿编号、更新位、符号扩展）、发送模式与传输属性、I-PDU 组、接收超时监控与失效值，`PduR` 的 `com-tx` 源与 `com` 目标；待补：`casting` 的 Com 表（由 DBC 生成，另立 issue）、与 `SecOC` 受保护信号、信号级限流。
 2. `Dem`：DTC 状态管理、冻结帧、扩展数据记录，与故障码表联动。
-3. `NM`：AUTOSAR 网络管理（CAN）。
+3. `CanNm`（#40，已完成）：CAN 网络管理——BUS_SLEEP / REPEAT_MESSAGE / NETWORK_MESSAGE / WAIT_BUS_SLEEP 状态机、立即 NM 报文、NM 超时与等待总线休眠、重复报文请求、用户数据与节点标识，经 `PduR` 走 `CanIf`；待补：`casting` 的 CanNm 表、部分网络（Pn）、与 `Com`/应用唤醒的联动。
 4. `WdgM`、`FiM`。
 
 ## 阶段 3：LIN
