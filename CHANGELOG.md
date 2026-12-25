@@ -6,6 +6,8 @@
 
 ### Added
 
+- `StbM`（AUTOSAR SWS StbM 的子集，`src/core/StbM`）：在一个计数器之上维持纯、全局、本地三种时间基，时间 = 基准时间 + (当前计数 − 基准计数) × 标称增量；`StbM_BusSetGlobalTime` 第一次或偏差超限时跳变、限内偏差折算成计数器的速率校正（ppm，钳位），同步超时后置回 `STBM_NEVER_SYNC` 并通知；偏移、差异、评分与状态服务；计数器端口由项目实现，`ports/host/StbM_Host.c` 是主机参考实现。主机测试 `test/test_stbm.c`（10 个用例），配置样例 `test/config/StbM_Cfg.*` 手写（casting 的 StbM 表另立）。Closes #38。
+
 - `Com`（AUTOSAR SWS Com，`src/bus/Com`）：信号按 DBC 编号打包/解包（小端 LSB 起始、大端 MSB 起始的锯齿编号，跨字节、短位宽符号扩展、FLOAT32/64），更新位，传输属性（TRIGGERED / TRIGGERED_WITHOUT_REPETITION / TRIGGERED_ON_CHANGE / PENDING / NONE），发送模式 NONE/PERIODIC/DIRECT/MIXED 与重复次数、重复周期、最小延迟，`Com_IpduGroupStart/Stop`，接收超时监控与失效值通知，`Com_TriggerTransmit` 拷贝服务；下层拒绝时保留发送请求。`PduR` 新增 `com-tx` 源、`com` 目标与 `PduR_ComTransmit`。主机测试 `test/test_com.c`（13 个用例），配置样例 `test/config/Com_Cfg.*` 手写（casting 的 Com 表另立）。Closes #36。
 - `Os`：确定性调度——由系统定时器中断推进的计数器、调度表（长度 + 按节拍升序的到期点）、到期点激活任务、主函数按优先级执行待执行的激活；WCET 超时、迟到、丢失三类时序违规计数并交给配置的回调；`Os_NextScheduleTable` 在周期末切换表，`Os_StartScheduleTableSync` 在绝对节拍同步启动；开发错误经 Det 报告。`test/config/Os_Cfg.*` 为样板配置，主机测试 `test/test_os.c`（11 个用例）。Closes #33。
 - `DoIP`（ISO 13400-2:2019 服务端，`src/net/DoIP`）：UDP 车辆识别与声明、TCP 连接状态机（初始不活动、一般不活动、存活检查）、按连接重组与通用否定应答、路由激活（标准表 25 的应答码，拒绝时关闭套接字）、诊断报文先发正确认再经 `PduR` 交给 `Dcm`、`Dcm` 的应答经 `PduR_DcmTransmit` 由 `DoIP_Transmit` 在连接上发回、电源模式与实体状态。`PduR` 新增 `doip-rx`/`doip-tx` 源与 `doip` 目标及 `PduR_DoIP*` 路由函数；`SoAd` 连接组新增关闭回调 `SoAdConnClosed`。主机测试 `test/test_doip.c` 与 `Dcm` 测试同一程序，配置样例在 `test/config/doip`（手写，待 `casting` 生成）。
@@ -26,11 +28,16 @@
 - 主机测试的 `Dcm_Cfg.c`、`Dcm_Cfg.h` 改为 `casting`（0.6.2）由 `test/config/dcm.rkt` 生成的输出，不再手写（该文件现已并入 `chassis-test.rkt`）。
 
 ### Added
+
 - `Dcm` 身份认证（0x29）：0x01 验证测试者证书并回答随机挑战，0x03 验证对挑战的签名后授予 `DcmAuthLevel`，0x00 取消认证；挑战只能用一次，证明失败累计到 `DcmSecurityAttemptsMax` 后锁定。配置 `DcmAuthCaKeyId`、`DcmAuthTesterKeyId`、`DcmAuthLevel` 由 `casting` 0.14.0 生成，时间来自新回调 `Dcm_Cbk_GetTime`。
 - `SecCert`（`src/security/SecCert`）：160 字节的紧凑证书（96 字节头 + 信任锚的 ECDSA 签名），`SecCert_Verify` 检查格式、有效期与签名并返回公钥，`SecCert_BuildHeader` 与 `SecCert_Sign` 供工具签发。主机测试在 `test_crypto.c`。
 ### Added
+
+
 - `Fbl_Prog`（`src/boot/Fbl/Fbl_Prog.c`）：FBL 的编程侧，实现 `Dcm_Cbk.h` 的三个下载回调（下载只落在目标槽内、从擦除块开始，经 `Fls` 擦除与写入，块必须紧跟已写字节，退出要求宣布的字节全部写完）和两个编程例程：0xFF01 编程依赖检查交给项目回调，0xFF02 存储检查对目标槽运行 `Fbl_VerifyImage` 并应答 1 字节结果，通过后把镜像的安全版本经项目回调持久化为防回滚计数。`Fbl_GetSlotRange`、`Fbl_GetSecurityVersion` 新增。主机测试 `test_fbl.c`。
 ### Added
+
+
 - `Dcm` 安全下载（0x34 请求下载、0x36 传输数据、0x37 请求传输退出）：范围检查与擦除、写入、结束三个动作由 `Dcm_Cbk.h` 的回调交给项目；每个 0x36 块带保护字段，配置 `DcmDownloadProtection` 选 `NONE`、`CMAC`（长度 1..16，默认 8）或 `SIGNATURE`（64 字节 ECDSA），保护对象是 SHA-256(4 字节大端地址 ‖ 块序号 ‖ 数据)，校验失败回 0x33 且不写入；最大块长度由最小的物理协议行接收缓冲算出；会话切换终止下载。主机测试 `test_dcm.c` 含“签名下载后 `Fbl_VerifyImage` 通过”的端到端用例。配置项由 `casting` 0.13.0 生成。
 - `FBL` 引导加载程序（`src/boot/Fbl`）：应用镜像 = 64 字节头 + 负载 + 64 字节 ECDSA P-256 签名（r‖s），签名覆盖 SHA-256(头‖负载)；`Fbl_Init` 校验槽配置，`Fbl_VerifyImage` 先查头（魔数、格式版本、长度在槽内、完整标志、安全版本不低于项目回调给出的最小版本）再分块哈希并经 `Crypto_EcdsaVerify` 验签，结果记在槽里（`Fbl_GetImageState`、`Fbl_GetVerifyResult`），`Fbl_StartApplication` 只启动验证通过的槽，第一个槽损坏时回退到第二个槽。镜像格式见 `docs/architecture.md`。主机测试 `test_fbl.c`。
 - `Crypto` 的 ECDSA P-256（`Crypto_EcdsaSign`、`Crypto_EcdsaVerify`，SID 0x13/0x14）：私钥 32 字节、公钥 64 字节（x‖y）、签名 64 字节（r‖s），用途位 `CRYPTO_KEY_USAGE_SIGNATURE_GENERATE`/`CRYPTO_KEY_USAGE_SIGNATURE_VERIFY`，验签失败报告 `CRYPTO_E_VERIFY_FAILED`。主机参考引擎 `ports/host/Crypto_Sw_P256.c`（Montgomery 域乘法、Jacobian 坐标、Fermat 求逆、nonce 取自 `Crypto_Sw_Random`），按 RFC 6979 A.2.5 的向量测试。

@@ -179,7 +179,24 @@ FBL 是独立的应用，复用本仓的 Can、CanIf、PduR、CanTp、Fls、Crc�
 - **调度表**：一张表有长度（节拍数）和按节拍升序排列的到期点，每个到期点写明节拍和要激活的任务。表走到长度就回到节拍零重新开始；若用 `Os_NextScheduleTable` 指定了下一张表，则在那一刻切换。`Os_StartScheduleTableSync` 让表在计数器到达一个绝对节拍时才开始，项目用同步时间基（之后的 StbM/EthTSyn）算出这个节拍，整车各节点的表就对齐了。
 - **任务与主函数**：任务是配置里的普通函数；激活只是记一次待执行（每任务有上限，超出即丢失并计数），`Os_MainFunction` 在任务上下文里按优先级从高到低执行待执行的任务，同一任务先到先执行。每次执行用计数器量出占用节拍，超过任务的 WCET 计一次超时；激活到开始执行之间的延迟超过配置的限值计一次迟到。三种违规（超时、迟到、丢失）都交给配置里的一个回调，项目把它映射到 Dem 或 FiM。
 
-模块不管栈、锁和中断本身（Osal 移植层的事），也不做时间同步（StbM/EthTSyn 另立模块）。
+模块不管栈、锁和中断本身（Osal 移植层的事），也不做时间同步（StbM 提供时间基，EthTSyn 另立模块）。
+
+## 同步时间基（StbM）
+
+`StbM`（`src/core/StbM/StbM.c`，按 AUTOSAR SWS StbM 的子集）在一个硬件计数器之上维持若干时间基，供应用读时间、供 `Os` 的同步启动（`Os_StartScheduleTableSync`）和之后的 EthTSyn 对齐节拍。一个时间基的时间 = 基准时间 + (当前计数 − 基准计数) × 标称增量，因此时间本身不计数，计数的是项目的硬件计数器，读写计数和设置速率校正通过 `StbM.h` 末尾的计数器端口（`StbM_CountGet`、`StbM_CountSetRateCorrection`、`StbM_CountGetRateCorrection`）完成，端口由项目的计数器驱动实现，`ports/host/StbM_Host.c` 是主机测试的参考实现（64 位纳秒计数，速率校正按 ppm 缩放并保留小数余数）。
+
+三种时间基：
+
+- **纯时间基（PURE）**：只按计数器走，永不同步，`StbM_GetTimeBaseStatus` 恒返回 `STBM_NEVER_SYNC`。
+- **全局时间基（GLOBAL）**：由时间同步模块（EthTSyn、CAN 时间同步，或经 `Bridge` 从 SoC 传来的时间）调用 `StbM_BusSetGlobalTime` 校准。第一次同步或与主时钟的偏差超过配置的 `StbMSyncDeviationInNs` 时跳变：基准时间和基准计数重新绑定、速率校正清零、通知状态 `STBM_SYNC`；偏差在限值内时不跳时间，而是把偏差折算成计数器的速率校正（ppm，钳位在 `StbMRateCorrectionMax` 内），让时间在下一个同步周期内追平主时钟。
+- **本地时间基（LOCAL）**：全局时间基加一个可设置的时区式偏移（`StbM_SetOffset`/`StbM_GetOffset`），`StbM_GetCurrentTimeRaw` 读不带偏移的时间。
+- **超时监控**：每次同步用调用方给的 `timeoutInTicks`（为 0 时用配置的 `StbMSyncTimeoutInTicks`）装载定时器，`StbM_MainFunction` 每节拍减一，到零把时间基置为 `STBM_NEVER_SYNC`、速率校正清零并通知；下次同步再按跳变处理。
+- **评分与状态**：每个时间基配置一个 0～15 的评分（SWS 的 time base rating），`StbM_GetTimeBaseRating`/`StbM_GetTimeBaseStatus` 供应用挑选时间基。
+- **差异**：`StbM_GetCurrentTimeDiff` 不依赖时间基，直接算两个时间值之差（有符号 64 位纳秒）。
+- **配置**：`StbM_ConfigType` 列出时间基表，`StbM_Cfg.h` 是预处理器上限（`STBM_TIME_BASE_MAX`）。`StbM_Init` 逐条检查：标识等于下标、增量不为零、初始纳秒小于一秒、全局时间基的速率校正上限为正；不合法报告 `STBM_E_INIT_FAILED` 并保持未初始化。`test/config/StbM_Cfg.*` 是手写样板，casting 的 StbM 表另立。
+
+主机测试 `test/test_stbm.c`（10 个用例）在主测试程序里，用两个主机计数器覆盖三个时间基。
+
 
 ## 配置工具
 

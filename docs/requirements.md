@@ -90,7 +90,8 @@
 | SRS_Com_00007 | 发送经 `PduR_ComTransmit`；下层拒绝时保留发送请求、下一节拍重试，每个 I-PDU 的成功与失败计数加一 | `refused_transmission_is_counted_not_reported` |
 | SRS_Com_00008 | 超时监控：接收信号可配置超时节拍，从第一次接收起计时，`Com_MainFunctionRx` 到零调用 `Com_SignalTimeoutNotification`，配置了失效值则置值并调用 `Com_InvalidationNotification`；再次接收重新计时 | `timeout_sets_the_invalidation_value_and_notifies` |
 | SRS_Com_00009 | `Com_TriggerTransmit` 把 I-PDU 的当前镜像拷进调用方的缓冲区，缓冲区短于 I-PDU 报告 `COM_E_PARAM_POINTER`；接收 I-PDU 的指示回调在信号更新后调用 | `init_packs_the_initial_values`、`services_report_their_development_errors`、`received_signals_are_unpacked_and_the_indication_is_called` |
-| SRS_Com_00010 | 开发错误：未初始化报告 `COM_E_UNINIT`，信号号或 I-PDU 标识越界报告 `COM_E_PARAM`，空指针或缓冲区过短报告 `COM_E_PARAM_POINTER`；对发送信号调用 `Com_ReceiveSignal`（或反之）返回 `COM_SERVICE_NOT_AVAILABLE` | `services_report_their_development_errors`、`little_endian_signals_are_packed_bit_by_bit` || SRS_IdsM_00001 | `IdsM_Init` 检查配置（五张表的计数与状态数组一致、每条规则的上限和窗口不为零、同一张表里没有重复的对象），不合法报告 `IDSM_E_INIT_FAILED` 并保持未初始化；初始化清零全部计数器 | `configuration_rules_are_checked_at_init` |
+| SRS_Com_00010 | 开发错误：未初始化报告 `COM_E_UNINIT`，信号号或 I-PDU 标识越界报告 `COM_E_PARAM`，空指针或缓冲区过短报告 `COM_E_PARAM_POINTER`；对发送信号调用 `Com_ReceiveSignal`（或反之）返回 `COM_SERVICE_NOT_AVAILABLE` | `services_report_their_development_errors`、`little_endian_signals_are_packed_bit_by_bit` |
+| SRS_IdsM_00001 | `IdsM_Init` 检查配置（五张表的计数与状态数组一致、每条规则的上限和窗口不为零、同一张表里没有重复的对象），不合法报告 `IDSM_E_INIT_FAILED` 并保持未初始化；初始化清零全部计数器 | `configuration_rules_are_checked_at_init` |
 | SRS_IdsM_00002 | 总线：`CanIf` 在控制器 bus-off 后调用 `IdsM_BusOffNotification`，在收到没有接收 PDU 的帧时调用 `IdsM_UnexpectedFrame`；事件的限定值分别是控制器号和 CAN 标识 | `bus_off_storm_raises_an_event_per_limit`、`unexpected_frames_carry_the_identifier` |
 | SRS_IdsM_00003 | 限流：`CanIf` 每收到一帧调用 `IdsM_RxIndication`，监视该接收 PDU 的规则计数，事件的限定值是接收 PDU 标识 | `frames_of_a_pdu_raise_a_rate_event` |
 | SRS_IdsM_00004 | 诊断滥用：`Dcm` 在比对 0x27 的密钥后调用 `IdsM_SecurityAccess`，只有被拒绝的密钥计数，事件的限定值是安全等级 | `rejected_keys_raise_an_event_and_accepted_keys_do_not_count` |
@@ -133,3 +134,13 @@
 | SRS_Os_00009 | 启动：`Os_StartScheduleTable` 从下一节拍起开始；`Os_StartScheduleTableSync` 等计数器到达给定的绝对节拍才开始；表已运行（含 WAITING/NEXT）时返回 E_NOT_OK | `sync_start_waits_for_the_start_tick`、`stop_and_status_services` |
 | SRS_Os_00010 | 停止与状态：`Os_StopScheduleTable` 把表置为 STOPPED，若它在等待下一张表，下一张表一并置为 STOPPED；`Os_GetScheduleTableStatus` 返回 STOPPED/RUNNING/WAITING/NEXT | `stop_and_status_services` |
 | SRS_Os_00011 | 开发错误：未初始化报告 `OS_E_UNINIT`，空指针报告 `OS_E_PARAM_POINTER`，任务号或表号越界报告 `OS_E_PARAM_TASK`/`OS_E_PARAM_TABLE`，状态不允许报告 `OS_E_STATE`，均返回 E_NOT_OK | `development_errors_are_reported` |
+| SRS_StbM_00001 | 时间基：一个时间基由计数器号、标称增量（纳秒/计数）、初始时间、同步偏差限值、速率校正上限、同步超时节拍、评分和通知回调配置；时间 = 基准时间 + (当前计数 − 基准计数) × 标称增量；计数器端口由项目实现 | `init_starts_every_time_base_at_its_initial_time` |
+| SRS_StbM_00002 | 初始化：`StbM_Init` 检查配置（标识等于下标、增量不为零、初始纳秒小于一秒、全局时间基的速率校正上限为正、时间基数不超过 `STBM_TIME_BASE_MAX` 且表指针非空），不合法报告 `STBM_E_INIT_FAILED` 并保持未初始化；初始化把每个时间基绑定到当前计数、清零偏移与速率校正、全局时间基置为 `STBM_NEVER_SYNC` | `init_rejects_inconsistent_configurations`、`first_synchronisation_jumps_and_reports_sync` |
+| SRS_StbM_00003 | 读时间：`StbM_GetCurrentTime` 返回时间基的当前时间与最后一次同步的用户数据（没有同步时为 0），本地时间基加上偏移；`StbM_GetCurrentTimeRaw` 返回不带偏移的时间 | `init_starts_every_time_base_at_its_initial_time`、`local_time_base_adds_its_offset` |
+| SRS_StbM_00004 | 差异：`StbM_GetCurrentTimeDiff` 返回两个时间值之差（有符号 64 位纳秒，先减后算），不依赖时间基 | `difference_and_rating_services` |
+| SRS_StbM_00005 | 同步：`StbM_BusSetGlobalTime` 只接受全局时间基；未同步过或偏差大于 `StbMSyncDeviationInNs` 时跳变（基准重新绑定、速率校正清零、状态置为 `STBM_SYNC` 并通知），否则按偏差 / 自上次同步起的计数时间算速率校正（ppm），钳位到 `StbMRateCorrectionMax`，不跳变也不通知 | `first_synchronisation_jumps_and_reports_sync`、`small_deviation_becomes_a_rate_correction`、`large_deviation_jumps_the_time`、`only_global_time_bases_are_synchronised` |
+| SRS_StbM_00006 | 超时：每次同步装载超时（调用方给 0 时用配置值），`StbM_MainFunction` 每节拍减一，到零把全局时间基置为 `STBM_NEVER_SYNC`、速率校正清零并通知；未同步时不重复通知 | `sync_timeout_clears_the_state_and_notifies` |
+| SRS_StbM_00007 | 偏移：`StbM_SetOffset`/`StbM_GetOffset` 只作用于本地时间基，其他类型返回 E_NOT_OK | `local_time_base_adds_its_offset` |
+| SRS_StbM_00008 | 评分与状态：`StbM_GetTimeBaseRating` 返回配置的评分；`StbM_GetTimeBaseStatus` 返回同步状态（纯时间基恒为 `STBM_NEVER_SYNC`）与评分 | `difference_and_rating_services`、`first_synchronisation_jumps_and_reports_sync` |
+| SRS_StbM_00010 | 计数器端口：`StbM_CountGet` 读当前计数，`StbM_CountSetRateCorrection` 设置以 ppm 表示的速率校正，`StbM_CountGetRateCorrection` 读回；计数器号越界或空指针返回 E_NOT_OK；端口由项目的计数器驱动实现，速率校正在计数器上叠加于标称增量 | `small_deviation_becomes_a_rate_correction`、`large_deviation_jumps_the_time` |
+| SRS_StbM_00009 | 开发错误：未初始化报告 `STBM_E_UNINIT`，时间基号越界或类型不符报告 `STBM_E_PARAM`，空指针报告 `STBM_E_PARAM_POINTER`，均返回 E_NOT_OK | `services_report_their_development_errors`、`services_before_init_report_uninit` |
