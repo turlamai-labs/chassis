@@ -66,7 +66,13 @@
     (route request-received-physical (source cantp-rx) (src-pdu CANTP_RX_SDU_DIAG_REQUEST_PHYSICAL) (dest-pdu DCM_RX_SDU_DIAG_REQUEST_PHYSICAL) (dest-module dcm))
     (route request-received-functional (source cantp-rx) (src-pdu CANTP_RX_SDU_DIAG_REQUEST_FUNCTIONAL) (dest-pdu DCM_RX_SDU_DIAG_REQUEST_FUNCTIONAL) (dest-module dcm))
     (route answer-sent (source cantp-tx) (src-pdu CANTP_TX_SDU_DIAG_RESPONSE) (dest-pdu DCM_TX_SDU_DIAG_RESPONSE) (dest-module dcm))
-    (route answer-request (source dcm-tx) (src-pdu DCM_TX_SDU_DIAG_RESPONSE) (dest-pdu CANTP_TX_SDU_DIAG_RESPONSE) (dest-module cantp)))
+    (route answer-request (source dcm-tx) (src-pdu DCM_TX_SDU_DIAG_RESPONSE) (dest-pdu CANTP_TX_SDU_DIAG_RESPONSE) (dest-module cantp))
+    ;; The DoIP server hands diagnostic messages to the diagnostic manager and
+    ;; takes the answers back over SoAd; the identifiers of the DoIP side are
+    ;; numbers because the DoIP configuration is hand-written.
+    (route doip-request-received (source doip-rx) (src-pdu 0) (dest-pdu DCM_RX_SDU_DIAG_REQUEST_DOIP) (dest-module dcm))
+    (route doip-answer-request (source dcm-tx) (src-pdu DCM_TX_SDU_DIAG_RESPONSE_DOIP) (dest-pdu 0) (dest-module doip))
+    (route doip-answer-sent (source doip-tx) (src-pdu 0) (dest-pdu DCM_TX_SDU_DIAG_RESPONSE_DOIP) (dest-module dcm)))
   (module Dcm
     ;; Declares the callbacks the tables below refer to.
     (header "Dcm_Cbk_Stub.h")
@@ -85,9 +91,14 @@
     (DcmAuthLevel 1)
     (rx-pdu diag-request-physical)
     (rx-pdu diag-request-functional)
+    (rx-pdu diag-request-doip)
     (tx-pdu diag-response)
+    (tx-pdu diag-response-doip)
     (protocol-row physical (rx-pdu diag-request-physical) (tx-pdu diag-response) (rx-buffer-size 128))
     (protocol-row functional (rx-pdu diag-request-functional) (tx-pdu diag-response) (functional #t) (rx-buffer-size 8))
+    ;; Requests of the DoIP server and their answers take their own PDUs, so
+    ;; that PduR routes the answers to the DoIP server instead of CanTp.
+    (protocol-row doip (rx-pdu diag-request-doip) (tx-pdu diag-response-doip) (rx-buffer-size 128))
     (session default (id #x01))
     (session programming (id #x02))
     (session extended (id #x03))

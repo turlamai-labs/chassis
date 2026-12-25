@@ -31,7 +31,7 @@ src/
   security/    信息安全服务：Crypto、SecOC、IdsM（按子目录分）
   bus/         Can、Lin、Eth 驱动及 CanIf、LinIf、EthIf、PduR、Com
   tp/          CanTp、LinTp、J1939Tp、Bridge
-  net/         TcpIp 适配、SoAd、DoIP
+  net/         DoIP 服务端（ISO 13400-2）
   os/          Os（调度表）、Osal
   boot/        FBL（引导加载程序）
 ports/host/    主机参考移植，供单元测试和仿真使用
@@ -60,9 +60,11 @@ docs/          规范、架构、需求、路线
 
 `TcpIp`（`src/bus/TcpIp/TcpIp.c`，按 AUTOSAR SWS TcpIp）把套接字交给 `SoAd`，协议栈本身做成可插拔的引擎（`TcpIp_EngineType`，对应 SWS 里的 TCP/IP Stack adaptation 边界）：引擎拥有套接字、从 `EthIf` 取帧（引擎就是以太网配置里 IP EtherType 的用户），在 `TcpIp_MainFunction` 里上报事件，`TcpIp` 把引擎句柄映射成套接字标识再转给 `SoAd`。量产引擎接 lwIP；主机参考引擎是 `ports/host/TcpIp_Loopback.c`（内存里的套接字，事件在下一次 `TcpIp_MainFunction` 上报，测试侧用 `TcpIp_Loop_Tester*` 连接、收发和关闭）。`TcpIp` 提供的服务：`Init`、`IpConfig`（静态地址）、`GetState`、`GetLocalAddr`、`Socket`/`Bind`/`Listen`/`Connect`/`JoinMulticast`/`Send`/`SendTo`/`Close`，接收数据只推送（`SoAd_TcpIpRxIndication`），没有接收服务；发送时对端地址取自连接或最近一次收到的来源，UDP 的应答因此回到发送方。
 
-`SoAd`（`src/bus/SoAd/SoAd.c`，按 AUTOSAR SWS SoAd）按套接字连接组配置：一组有协议、地址族、本地端口、远端地址和接收/发送确认回调；TCP 服务组持有一个监听套接字和若干条已接受的连接，每条连接是一个 `SoAd_SwConnIdType`，监听的是组内第一条，接受到的连接依次占用后面的；客户端组或 UDP 组只持有一条。用户用 `SoAd_IfTransmit`/`SoAd_TpTransmit` 在连接上发送，接收走组回调，远端地址用 `SoAd_GetRemoteAddr` 读。`SoAd` 不做分段，分段由调用方负责，和走 CanTp 时一样。
+`SoAd`（`src/bus/SoAd/SoAd.c`，按 AUTOSAR SWS SoAd）按套接字连接组配置：一组有协议、地址族、本地端口、远端地址和接收/发送确认回调；TCP 服务组持有一个监听套接字和若干条已接受的连接，每条连接是一个 `SoAd_SwConnIdType`，监听的是组内第一条，接受到的连接依次占用后面的；客户端组或 UDP 组只持有一条。用户用 `SoAd_IfTransmit`/`SoAd_TpTransmit` 在连接上发送，接收走组回调，远端地址用 `SoAd_GetRemoteAddr` 读；连接被对端或协议栈关闭时（`SoAd_TcpClosed`）调用组里的关闭回调（`SoAdConnClosed`），用户由此释放自己的连接状态。`SoAd` 不做分段，分段由调用方负责，和走 CanTp 时一样。
 
-后续：`DoIP`（ISO 13400-2 服务端）、按 TC8 用例组织的测试、gPTP 与以太网网络管理。
+`DoIP`（`src/net/DoIP/DoIP.c`，ISO 13400-2:2019 的 DoIP 服务端，协议版本 0x02，模块标识 0x0031）直接消费 `SoAd` 的连接组：UDP 组处理 0x0001/0x0003 车辆识别（按 VIN 或 EID 请求）并回 0x0004 车辆声明（VIN、逻辑地址、EID、GID、进一步动作与 GID 同步状态）；TCP 监听组的每条已接受连接是一个状态机 `IDLE → INIT → REGISTERED → ALIVE_CHECK`，连接建立时启动初始不活动定时器（超时关闭套接字），路由激活成功后进入 `REGISTERED`，一般不活动超时发 0x0007 存活检查，存活检查超时关闭套接字。TCP 接收按连接重组（8 字节头 + 负载，版本与反码不符回通用否定应答 0x00 并关闭，负载超长回 0x01 并关闭）。路由激活（0x0005）只接受默认激活类型和允许表里的测试者地址，应答码按标准表 25：0x10 成功、0x00 源地址未知、0x01 套接字已满、0x02 已激活套接字上出现别的源地址、0x03 源地址已在别的套接字激活、0x06 不支持的激活类型，被拒绝时关闭套接字。诊断报文（0x0009）先发 0x000A 正确认（源、目标、应答码 0x00），再经 `PduR` 的 `PduR_DoIPStartOfReception`/`PduR_DoIPCopyRxData`/`PduR_DoIPRxIndication` 交给 `Dcm`；未激活回通用否定应答 0x05，源地址不是登记的测试者、目标地址不是本实体、报文超长、缓冲区不足分别回诊断否定应答（0x000B）0x00、0x02、0x03、0x04。`Dcm` 的应答经 `PduR_DcmTransmit` 路由到 `DoIP_Transmit`，后者用 `PduR_DoIPCopyTxData` 拉数据、在最后收到诊断报文的连接上发 0x0009，并以 `PduR_DoIPTxConfirmation` 回报。另有 0x0007/0x0008 存活检查请求与响应、0x0010/0x0011 电源模式（`Dcm` 的默认会话未就绪）、0x4001/0x4002 实体状态。测试 `test/test_doip.c` 与 `Dcm` 的测试同一个程序（服务端需要真实的诊断管理器），配置样例在 `test/config/doip`（手写，待 `casting` 生成）。
+
+后续：按 TC8 用例组织的测试、gPTP 与以太网网络管理。
 ## 事件存储（Dem）
 
 `Dem`（`src/core/Dem/Dem.c`）为配置表里的每个事件（`Dem_EventType`，一个 DTC）保存一个 ISO 14229-1 的状态字节。状态只由四件事驱动：事件报告（`Dem_SetEventStatus`，FAILED 置位失败位与 pending/confirmed，PASSED 清 testFailed）、操作周期开始（`Dem_OperationCycleStart`，忘掉上周期失败、标记本周期未测试）、清除 DTC（`Dem_ClearDTC`，0xFFFFFF 全清，否则按组匹配）、初始化（`Dem_Init` 置 0x50）。读取接口是 `Dem_GetDTCStatusAvailability`、`Dem_GetNumberOfDTCByStatusMask` 与 `Dem_GetDTCByStatusMask`，`Dcm` 的 0x19 与 0x14 直接建立在它们之上。`Dem` 不决定事件是否失败，判定在应用或 `FiM` 里；它只记录结果。持久化（NvM 里的冻结帧）在 `NvM` 之后接入。

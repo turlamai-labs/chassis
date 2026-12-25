@@ -30,6 +30,7 @@
 
 void SoAd_Test_RxIndication(SoAd_SwConnIdType SwConnId, const PduInfoType * PduInfoPtr);
 void SoAd_Test_TxConfirmation(SoAd_SwConnIdType SwConnId, Std_ReturnType Result);
+void SoAd_Test_ConnClosed(SoAd_SwConnIdType SwConnId);
 
 extern const SoAd_ConfigType SoAd_Configuration;
 

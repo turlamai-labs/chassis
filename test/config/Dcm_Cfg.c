@@ -6,6 +6,7 @@
 /* Byte arrays of the instances, one per buffer field. */
 static uint8 DcmProtocolRows_PHYSICAL[128U];
 static uint8 DcmProtocolRows_FUNCTIONAL[8U];
+static uint8 DcmProtocolRows_DOIP[128U];
 
 /* One connection to the tester: a receive PDU, a transmit PDU and a request buffer. */
 const Dcm_ProtocolRowType DcmProtocolRows[DCM_PROTOCOL_ROW_COUNT] =
@@ -23,6 +24,13 @@ const Dcm_ProtocolRowType DcmProtocolRows[DCM_PROTOCOL_ROW_COUNT] =
         STD_ON,
         DcmProtocolRows_FUNCTIONAL,
         (8U),
+    },
+    {
+        DCM_RX_SDU_DIAG_REQUEST_DOIP,
+        DCM_TX_SDU_DIAG_RESPONSE_DOIP,
+        STD_OFF,
+        DcmProtocolRows_DOIP,
+        (128U),
     },
 };
 

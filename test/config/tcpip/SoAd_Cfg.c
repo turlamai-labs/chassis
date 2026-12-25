@@ -17,12 +17,12 @@ static const SoAd_SocketConnGroupType SoAd_Groups[2] =
     {
         SOAD_UDP, TCPIP_AF_INET, SOAD_PORT_DOIP,
         { 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U }, 0U,
-        1U, &SoAd_Test_RxIndication, &SoAd_Test_TxConfirmation, "doip-udp"
+        1U, &SoAd_Test_RxIndication, &SoAd_Test_TxConfirmation, NULL_PTR, "doip-udp"
     },
     {
         SOAD_TCP_LISTEN, TCPIP_AF_INET, SOAD_PORT_DOIP,
         { 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U }, 0U,
-        3U, &SoAd_Test_RxIndication, &SoAd_Test_TxConfirmation, "doip-tcp"
+        3U, &SoAd_Test_RxIndication, &SoAd_Test_TxConfirmation, &SoAd_Test_ConnClosed, "doip-tcp"
     }
 };
 

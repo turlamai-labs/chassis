@@ -2,8 +2,7 @@
 
 Private, proprietary automotive base software stack in C: CAN, LIN and Ethernet communication, diagnostics (UDS, DoIP), NvM, and a flash bootloader. Organized in the AUTOSAR layers and naming so that it can replace a commercial AUTOSAR stack module by module, without depending on an AUTOSAR tool chain.
 
-**Status: stage 1 (Crc, Det, Can, CanIf, PduR, CanTp, Dcm server, Dem, Fls, Fee, NvM, Crypto, SecOC, IdsM, FBL secure boot, the Bridge link to the SoC, the Os schedule tables, Eth, EthIf, TcpIp, SoAd with host tests; the rest to come).** Nothing in here is production ready yet. See `docs/roadmap.md`.
-
+**Status: stage 1 (Crc, Det, Can, CanIf, PduR, CanTp, Dcm server, Dem, Fls, Fee, NvM, Crypto, SecOC, IdsM, FBL secure boot, the Bridge link to the SoC, the Os schedule tables, Eth, EthIf, TcpIp, SoAd, DoIP server with host tests; the rest to come).** Nothing in here is production ready yet. See `docs/roadmap.md`.
 This is proprietary software. All rights are reserved by Ren Ji (ren.ji). No licence is granted by access to this repository; see `LICENSE.txt`.
 
 ## Layout
@@ -14,11 +13,7 @@ This is proprietary software. All rights are reserved by Ren Ji (ren.ji). No lic
 | `src/core/` | Bus-independent services (Crc, Det, Dcm, Dem, Fee, NvM) |
 | `src/security/` | Security services: Crypto (key slots plus a pluggable engine; the host engine is a pure C reference) and SecOC (freshness counters, AES-CMAC, routed through PduR), SecCert (160-byte certificates signed by a trust anchor) and IdsM (rule tables with windows, events from CanIf, Dcm and SecOC) and FBL (signed image header, chunked SHA-256 and ECDSA P-256 verification, A/B slot fallback) now; secure download with a CMAC or an ECDSA signature on every block, the memory check routine that verifies the download and raises the persisted anti-rollback counter, and 0x29 authentication with compact SecCert certificates and a signed challenge, and the asymmetric 0x27 (0x07/0x08: certificate and proof of ownership in one round trip) now |
 | `src/tp/` | Transport protocols (CanTp, Bridge; LinTp and J1939Tp to come) |
-| `src/bus/` | Bus interfaces: CanIf, PduR, EthIf (controller modes, transmit buffers with VLAN tagging, receive dispatch by EtherType; Eth driver interface with a host reference driver), TcpIp (socket abstraction over a pluggable engine, loopback engine of the host) and SoAd (socket connection groups) now; LinIf, Com to come |
-| `src/bus/` | Bus interfaces: CanIf, PduR, EthIf (controller modes, transmit buffers with VLAN tagging, receive dispatch by EtherType; Eth driver interface with a host reference driver), TcpIp (socket abstraction over a pluggable engine, loopback engine of the host) and SoAd (socket connection groups) now; LinIf, Com to come |
-| `src/os/` | `Os`: schedule tables on a counter, task activation and the timing monitor (`Osal` to come) |
-| `src/net/`, `src/boot/` | Ethernet, bootloader (to come) |
-| `ports/host/` | Reference host ports for unit tests and simulation (`Can_Host.c`, a software CAN controller; `Fls_Host.c`, a byte array that clears bits on programming; `Crypto_Sw.c`, the software crypto engine; `Bridge_Udp.c`, the UDP link to the SoC) |
+| `src/bus/` | Bus interfaces: CanIf, PduR, EthIf (controller modes, transmit buffers with VLAN tagging, receive dispatch by EtherType; Eth driver interface with a host reference driver), TcpIp (socket abstraction over a pluggable engine, loopback engine of the host) and SoAd (socket connection groups) now, `src/net/DoIP` the DoIP server (ISO 13400-2: routing activation, diagnostic messages to Dcm over PduR, alive check); LinIf, Com to come || `ports/host/` | Reference host ports for unit tests and simulation (`Can_Host.c`, a software CAN controller; `Fls_Host.c`, a byte array that clears bits on programming; `Crypto_Sw.c`, the software crypto engine; `Bridge_Udp.c`, the UDP link to the SoC) |
 | `test/config/` | Sample configurations (`<Module>_Cfg.h/.c`), the shape casting generates |
 | `test/` | Host unit tests, with `stubs/` (Dcm callbacks, Dcm stand-in for the transport tests, CanSm, the RAM blocks of NvM) and `config/` (`chassis-test.rkt`, the configuration of the tests, and the `<Module>_Cfg` files `casting` generates from it) |
 | `tools/` | `check-headers.rkt`, the comment standard checker; `crypto-tables.rkt`, recomputes the AES and SHA-256 constant tables of the host engine and compares them with the file; `joint-build.rkt`, regenerates `test/config` with a `casting` checkout, compares the files and runs the host tests on the output |
