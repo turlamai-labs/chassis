@@ -41,6 +41,8 @@ add_executable(chassis_dcm_test
     stubs/Dcm_Cbk_Stub.c
     ../ports/host/Can_Host.c
     ../ports/host/Fls_Host.c
+    ../ports/host/Crypto_Sw.c
+    ../ports/host/Crypto_Sw_P256.c
     ${CHASSIS_CONFIG_DIR}/Can_Cfg.c
     ${CHASSIS_CONFIG_DIR}/CanIf_Cfg.c
     ${CHASSIS_CONFIG_DIR}/CanTp_Cfg.c
@@ -51,9 +53,10 @@ add_executable(chassis_dcm_test
     ../test/config/Dem_Cfg.c
     ../test/config/Fee_Cfg.c
     ../test/config/NvM_Cfg.c
-    test_dcm.c)
+    test_dcm.c
+    test_fbl.c)
 
-target_include_directories(chassis_dcm_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/config ${CHASSIS_CONFIG_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/stubs
+target_include_directories(chassis_dcm_test PRIVATE ../src/core/Dcm ${CMAKE_CURRENT_SOURCE_DIR}/config ${CHASSIS_CONFIG_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/stubs
     ${CMAKE_CURRENT_SOURCE_DIR}/../ports/host)
 target_link_libraries(chassis_dcm_test PRIVATE chassis_core)
 

@@ -16,6 +16,7 @@
 #include "Dcm_Cbk_Stub.h"
 #include "Dem.h"
 #include "Dem_Cfg.h"
+#include "Fls.h"
 
 #define DCM_CBK_STUB_MAX_SESSIONS      (8U)
 
@@ -307,4 +308,94 @@ Std_ReturnType Dcm_Cbk_GetDtcByStatusMask(uint8 StatusMask, uint16 Index, uint32
                                            uint8 * Status)
 {
     return Dem_GetDTCByStatusMask(StatusMask, Index, Dtc, Status);
+}
+
+/*
+ * Download (0x34, 0x36, 0x37): the programmable range is the host flash
+ * (64 KiB, 1 KiB sectors). RequestDownload erases the sectors the image
+ * covers, TransferData writes the block, RequestTransferExit wants every
+ * announced byte. Each step may be told to fail.
+ */
+#define DCM_CBK_STUB_FLASH_SIZE       (65536U)
+#define DCM_CBK_STUB_FLASH_SECTOR     (1024U)
+
+static int RefuseDownload = 0;
+static int RefuseTransfer = 0;
+static int RefuseExit = 0;
+static uint32 DownloadAddress = 0U;
+static uint32 DownloadSize = 0U;
+static uint32 DownloadWritten = 0U;
+
+void Dcm_Cbk_Stub_RefuseDownload(int refuse)
+{
+    RefuseDownload = refuse;
+}
+
+void Dcm_Cbk_Stub_RefuseTransfer(int refuse)
+{
+    RefuseTransfer = refuse;
+}
+
+void Dcm_Cbk_Stub_RefuseExit(int refuse)
+{
+    RefuseExit = refuse;
+}
+
+uint32 Dcm_Cbk_Stub_DownloadWritten(void)
+{
+    return DownloadWritten;
+}
+
+uint8 Dcm_Cbk_RequestDownload(uint32 Address, uint32 Size)
+{
+    uint8 nrc = 0U;
+    /* Erase whole sectors: the last one up to its end. */
+    const uint32 eraseLength = (((Address + Size) + (DCM_CBK_STUB_FLASH_SECTOR - 1U))
+                               / DCM_CBK_STUB_FLASH_SECTOR) * DCM_CBK_STUB_FLASH_SECTOR - Address;
+
+    if ((Size == 0U) || ((Address + Size) > DCM_CBK_STUB_FLASH_SIZE))
+    {
+        nrc = DCM_NRC_REQUEST_OUT_OF_RANGE;
+    }
+    else if ((RefuseDownload != 0) || (Fls_Erase(Address, eraseLength) != E_OK)
+             || (Fls_GetJobResult() != MEMIF_JOB_OK))
+    {
+        nrc = DCM_NRC_GENERAL_PROGRAMMING_FAILURE;
+    }
+    else
+    {
+        DownloadAddress = Address;
+        DownloadSize = Size;
+        DownloadWritten = 0U;
+    }
+    return nrc;
+}
+
+uint8 Dcm_Cbk_TransferData(uint32 Address, const uint8 * Data, uint32 Length)
+{
+    uint8 nrc = DCM_NRC_GENERAL_PROGRAMMING_FAILURE;
+
+    if ((RefuseTransfer == 0) && (Address >= DownloadAddress)
+        && ((Address - DownloadAddress) == DownloadWritten) && (Fls_Write(Address, Data, Length) == E_OK)
+        && (Fls_GetJobResult() == MEMIF_JOB_OK))
+    {
+        DownloadWritten += Length;
+        nrc = 0U;
+    }
+    return nrc;
+}
+
+uint8 Dcm_Cbk_RequestTransferExit(uint32 Address, uint32 Transferred, uint32 Size)
+{
+    uint8 nrc = 0U;
+
+    if ((RefuseExit != 0) || (Address != DownloadAddress) || (Size != DownloadSize))
+    {
+        nrc = DCM_NRC_GENERAL_PROGRAMMING_FAILURE;
+    }
+    else if (Transferred != Size)
+    {
+        nrc = DCM_NRC_REQUEST_SEQUENCE_ERROR;
+    }
+    return nrc;
 }

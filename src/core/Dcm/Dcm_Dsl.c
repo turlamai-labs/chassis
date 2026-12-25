@@ -49,6 +49,13 @@ uint8 Dcm_Session = DCM_SESSION_DEFAULT;
 uint8 Dcm_Security = 0U;
 uint8 Dcm_WrongKeys = 0U;
 uint8 Dcm_SeedLevel = 0U;
+uint8 Dcm_DownloadActive = 0U;
+uint32 Dcm_DownloadAddress = 0U;
+uint32 Dcm_DownloadSize = 0U;
+uint32 Dcm_DownloadTransferred = 0U;
+uint8 Dcm_DownloadBlockCounter = 0U;
+/** Largest data part of one block: the smallest receive buffer less the counter and the proof. */
+uint16 Dcm_DownloadMaxBlockSize = 0U;
 
 static const Dcm_ConfigType * Dcm_Config = NULL_PTR;
 static boolean Dcm_Initialized = STD_FALSE;
@@ -90,12 +97,13 @@ static void Dcm_reportDetError(uint8 apiId, uint8 errorId)
  * @param[in] session New session.
  * @return void
  */
-static void Dcm_enterSession(uint8 session)
+void Dcm_DslEnterSession(uint8 session)
 {
     Dcm_Session = session;
     Dcm_Security = 0U;
     Dcm_WrongKeys = 0U;
     Dcm_SeedLevel = 0U;
+    Dcm_DownloadActive = 0U;
     Dcm_DslRestartS3();
     Dcm_Cbk_SessionChanged(session);
 }
@@ -200,12 +208,19 @@ void Dcm_Init(const Dcm_ConfigType * ConfigPtr)
         Dcm_reportDetError(DCM_SID_INIT, DCM_E_PARAM_POINTER);
     }
     else if ((ConfigPtr->DcmTxBufferSize == 0U) || (ConfigPtr->DcmTxBuffer == NULL_PTR)
-             || (ConfigPtr->DcmProtocolRowCount == 0U) || (ConfigPtr->DcmS3ServerMs == 0U))
+             || (ConfigPtr->DcmProtocolRowCount == 0U) || (ConfigPtr->DcmS3ServerMs == 0U)
+             || (ConfigPtr->DcmDownloadProtection > DCM_DOWNLOAD_PROTECTION_SIGNATURE)
+             || ((ConfigPtr->DcmDownloadProtection == DCM_DOWNLOAD_PROTECTION_CMAC)
+                 && ((ConfigPtr->DcmDownloadMacLength == 0U) || (ConfigPtr->DcmDownloadMacLength > 16U)))
+             || ((ConfigPtr->DcmDownloadProtection != DCM_DOWNLOAD_PROTECTION_NONE)
+                 && (ConfigPtr->DcmDownloadKeyId == 0U)))
     {
         Dcm_reportDetError(DCM_SID_INIT, DCM_E_INIT_FAILED);
     }
     else
     {
+        Dcm_DownloadMaxBlockSize = 0xFFFFU;
+        /* Functional requests never carry a download, so only the physical rows bound the block. */
         for (index = 0U; index < ConfigPtr->DcmProtocolRowCount; index++)
         {
             if ((ConfigPtr->DcmProtocolRows[index].DcmRxBuffer == NULL_PTR)
@@ -214,7 +229,19 @@ void Dcm_Init(const Dcm_ConfigType * ConfigPtr)
                 Dcm_reportDetError(DCM_SID_INIT, DCM_E_INIT_FAILED);
                 return;
             }
+            if ((ConfigPtr->DcmProtocolRows[index].DcmFunctional == STD_FALSE)
+                && (ConfigPtr->DcmProtocolRows[index].DcmRxBufferSize < (uint16)(3U + Dcm_DspDownloadProofLength(ConfigPtr))))
+            {
+                Dcm_reportDetError(DCM_SID_INIT, DCM_E_INIT_FAILED);
+                return;
+            }
+            if ((ConfigPtr->DcmProtocolRows[index].DcmFunctional == STD_FALSE)
+                && (ConfigPtr->DcmProtocolRows[index].DcmRxBufferSize < Dcm_DownloadMaxBlockSize))
+            {
+                Dcm_DownloadMaxBlockSize = ConfigPtr->DcmProtocolRows[index].DcmRxBufferSize;
+            }
         }
+        Dcm_DownloadMaxBlockSize = (uint16)(Dcm_DownloadMaxBlockSize - 2U - Dcm_DspDownloadProofLength(ConfigPtr));
         Dcm_Config = ConfigPtr;
         Dcm_ActiveRow = NULL_PTR;
         Dcm_RequestReady = STD_FALSE;
@@ -224,7 +251,7 @@ void Dcm_Init(const Dcm_ConfigType * ConfigPtr)
         Dcm_ResponseOffset = 0U;
         Dcm_ResetPending = STD_FALSE;
         Dcm_Initialized = STD_TRUE;
-        Dcm_enterSession(DCM_SESSION_DEFAULT);
+        Dcm_DslEnterSession(DCM_SESSION_DEFAULT);
     }
 }
 
@@ -241,7 +268,7 @@ void Dcm_MainFunction(void)
             }
             else
             {
-                Dcm_enterSession(DCM_SESSION_DEFAULT);
+                Dcm_DslEnterSession(DCM_SESSION_DEFAULT);
             }
         }
 
