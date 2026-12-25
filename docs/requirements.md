@@ -87,6 +87,9 @@
 | SRS_Fbl_00003 | 头部检查在任何字节被哈希之前完成：魔数 `CHASIMG`、格式版本 1、头长度 64、镜像长度在头长与槽大小之间且为 8 的倍数；不满足时分别报告 `FBL_VERIFY_NO_HEADER` 或 `FBL_VERIFY_BAD_LENGTH`，槽的前 16 字节全为 0xFF 时报告 `FBL_VERIFY_EMPTY_SLOT` | `length_outside_the_slot_is_rejected`、`erased_slot_is_empty` |
 | SRS_Fbl_00004 | 完整性与防回滚：头部的完整标志未置位报告 `FBL_VERIFY_INCOMPLETE`；头部的安全版本低于配置回调给出的最小版本报告 `FBL_VERIFY_ROLLBACK`；安全版本是签名覆盖的一部分，改动它使验签失败（`FBL_VERIFY_SIGNATURE_REJECTED`） | `incomplete_image_is_rejected`、`changed_header_field_is_rejected` |
 | SRS_Fbl_00005 | `Fbl_StartApplication` 只在槽的最近一次验证成功后调用配置的启动回调，其他状态返回 `FBL_E_NOT_VERIFIED`；验证失败的镜像不能启动 | `valid_image_is_verified_and_started`、`second_slot_starts_when_the_first_is_damaged` |
+| SRS_Fbl_00006 | `Fbl_Prog_Init` 绑定配置（目标槽存在、擦除块非零）；`Fbl_Prog_RequestDownload` 只接受落在目标槽内、从擦除块开始的范围，经 `Fls_Erase` 擦除后打开下载；`Fbl_Prog_TransferData` 只写“已写字节之后”的地址且不超宣布长度；`Fbl_Prog_RequestTransferExit` 要求宣布的字节全部写完；无下载回 0x24，范围错回 0x31，`Fls` 失败回 0x72 | `prog_init_rejects_unusable_configurations`、`download_stays_inside_the_target_slot`、`download_erases_writes_and_exits_completely` |
+| SRS_Fbl_00007 | 编程依赖检查例程 0xFF01：只接受启动且无选项，结果由项目回调决定，不通过回 0x22；停止、请求结果、未知例程回 0x31，带选项回 0x13 | `routines_reject_what_they_do_not_do` |
+| SRS_Fbl_00008 | 存储检查例程 0xFF02：对目标槽运行 `Fbl_VerifyImage`，应答 1 字节结果（0 为通过，否则为 `Fbl_VerifyResultType`）；通过后读取镜像的安全版本并经项目回调持久化为防回滚计数，之后的验签按新计数拒绝旧镜像；计数提交失败回 0x72 | `memory_check_verifies_the_download_and_raises_the_counter`、`memory_check_reports_a_damaged_download` |
 | SRS_CanTp_00001 | 栈按 ISO 15765-2 提供单帧和多帧的发送与接收，支持标准和扩展寻址 | `test_cantp.c` |
 | SRS_CanTp_00002 | 发送：`CanTp_Transmit` 按长度发出单帧或首帧，首帧之后按接收方的流控帧（块大小、STmin）发送连续帧，每帧都等待 CAN 接口的确认 | `multi_frame_transmission_respects_block_size_and_stmin` |
 | SRS_CanTp_00003 | 接收：首帧到达时向上层申请缓冲区，申请不到时回复 OVFL 并丢弃；缓冲区分块消费，每块结束发 CTS 流控帧 | `multi_frame_reception_sends_flow_control_per_block`、`upper_layer_overflow_answers_with_flow_control_overflow` |

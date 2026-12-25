@@ -52,6 +52,7 @@ add_library(chassis_core STATIC
     src/security/SecOC/SecOC.c
     src/security/IdsM/IdsM.c
     src/boot/Fbl/Fbl.c
+    src/boot/Fbl/Fbl_Prog.c
     src/core/Dcm/Dcm_Dsl.c
     src/core/Dcm/Dcm_Dsp.c)
 

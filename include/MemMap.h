@@ -62,6 +62,14 @@
 #undef FBL_STOP_SEC_VAR_ZERO_INIT_8
 #endif
 
+#ifdef FBL_PROG_START_SEC_VAR_ZERO_INIT_8
+#undef FBL_PROG_START_SEC_VAR_ZERO_INIT_8
+#endif
+
+#ifdef FBL_PROG_STOP_SEC_VAR_ZERO_INIT_8
+#undef FBL_PROG_STOP_SEC_VAR_ZERO_INIT_8
+#endif
+
 /* Transport protocol (CanTp) */
 
 /* Executable code */
@@ -192,10 +200,20 @@
 #undef FBL_START_SEC_CODE
 #endif
 
+
+#ifdef FBL_PROG_START_SEC_CODE
+#undef FBL_PROG_START_SEC_CODE
+#endif
+
 #ifdef IDSM_STOP_SEC_CODE
 #undef IDSM_STOP_SEC_CODE
 #endif
 
 #ifdef FBL_STOP_SEC_CODE
 #undef FBL_STOP_SEC_CODE
+#endif
+
+
+#ifdef FBL_PROG_STOP_SEC_CODE
+#undef FBL_PROG_STOP_SEC_CODE
 #endif
