@@ -235,77 +235,282 @@ uint8 Dcm_DspReadDataByIdentifier(const uint8 * Request, uint32 RequestLength,
 }
 
 /**
+ * @brief Verifies the certificate of the tester and imports its key.
+ * @description The certificate is checked against the trust anchor, must
+ *   carry the tester role and be inside its validity window; its public
+ *   key then replaces the key in the tester key slot.
+ * @param[in] Certificate SEC_CERT_SIZE bytes of the request.
+ * @param[out] Key Receives the certified public key.
+ * @return 0, 0x22 or 0x31.
+ */
+static uint8 Dcm_importTesterCertificate(const uint8 * Certificate, uint8 * Key)
+{
+    const Dcm_ConfigType * config = Dcm_DslConfig();
+    Crypto_KeyInfoType info;
+    uint32 now = 0U;
+    uint8 nrc;
+
+    if (Dcm_Cbk_GetTime(&now) != E_OK)
+    {
+        nrc = DCM_NRC_CONDITIONS_NOT_CORRECT;
+    }
+    else if (SecCert_Verify(Certificate, config->DcmAuthCaKeyId, now, Key) != E_OK)
+    {
+        nrc = DCM_NRC_REQUEST_OUT_OF_RANGE;
+    }
+    else if (SecCert_GetRole(Certificate) != SEC_CERT_ROLE_TESTER)
+    {
+        nrc = DCM_NRC_REQUEST_OUT_OF_RANGE;
+    }
+    /* The slot of the last tester key is emptied before the new key arrives. */
+    else if (((Crypto_KeyInfo(config->DcmAuthTesterKeyId, &info) == E_OK) && (info.Used != 0U)
+              && (Crypto_KeyErase(config->DcmAuthTesterKeyId) != E_OK))
+             || (Crypto_KeyImport(config->DcmAuthTesterKeyId, Key, (uint16)CRYPTO_ECDSA_PUBLIC_KEY_LENGTH,
+                                  CRYPTO_KEY_USAGE_SIGNATURE_VERIFY) != E_OK))
+    {
+        nrc = DCM_NRC_CONDITIONS_NOT_CORRECT;
+    }
+    else
+    {
+        nrc = 0U;
+    }
+    return nrc;
+}
+
+/**
+ * @brief Sub-functions 0x07 and 0x08 of 0x27: proof of ownership with
+ *        a certificate in one round trip.
+ * @description 0x07 answers the algorithm indicator and a fresh challenge.
+ *   0x08 carries the certificate and the signature of
+ *   SHA-256("CHASPOO" || challenge || certificate); the certificate is
+ *   verified against the trust anchor and the signature with its key.
+ *   The challenge is single use whatever the outcome. A failure counts
+ *   like a wrong key.
+ * @param[in] Request Request bytes.
+ * @param[in] RequestLength Number of request bytes.
+ * @param[out] Response Answer bytes.
+ * @param[in,out] ResponseLength Capacity on entry, answer length on exit.
+ * @param[in] ResponseCapacity Capacity of the answer buffer.
+ * @param[in] SubFunction 0x07 or 0x08, without the suppression bit.
+ * @param[in] Suppressed Whether the tester asked for no positive response.
+ * @return 0, DCM_NRC_NO_RESPONSE when suppressed, or a negative response code.
+ */
+static uint8 Dcm_DspProofOfOwnershipZero(const uint8 * Request, uint32 RequestLength, uint8 * Response,
+                                         uint32 * ResponseLength, uint32 ResponseCapacity, uint8 SubFunction,
+                                         boolean Suppressed)
+{
+    const Dcm_ConfigType * config = Dcm_DslConfig();
+    uint8 key[CRYPTO_ECDSA_PUBLIC_KEY_LENGTH];
+    uint8 digest[CRYPTO_SHA256_DIGEST_SIZE];
+    Std_ReturnType verified;
+    uint8 nrc = 0U;
+
+    if (!Suppressed && (ResponseCapacity < (uint32)(4U + CRYPTO_SHA256_DIGEST_SIZE)))
+    {
+        nrc = DCM_NRC_RESPONSE_TOO_LONG;
+    }
+    else if (SubFunction == 0x07U)
+    {
+        /* Algorithm indicator 0x0000: ECDSA P-256 with SHA-256. */
+        if (RequestLength != 4U)
+        {
+            nrc = DCM_NRC_INCORRECT_MESSAGE_LENGTH;
+        }
+        else if ((Request[2] != 0U) || (Request[3] != 0U))
+        {
+            nrc = DCM_NRC_REQUEST_OUT_OF_RANGE;
+        }
+        else if (Crypto_RandomGenerate(Dcm_AuthChallenge, (uint16)sizeof(Dcm_AuthChallenge)) != E_OK)
+        {
+            nrc = DCM_NRC_CONDITIONS_NOT_CORRECT;
+        }
+        else
+        {
+            uint8 i;
+            Dcm_AuthPending = 1U;
+            if (Suppressed)
+            {
+                nrc = DCM_NRC_NO_RESPONSE;
+            }
+            else
+            {
+                Response[0] = (uint8)(DCM_SID_SECURITY_ACCESS + DCM_POSITIVE_OFFSET);
+                Response[1] = SubFunction;
+                Response[2] = 0U;
+                Response[3] = 0U;
+                for (i = 0U; i < (uint8)CRYPTO_SHA256_DIGEST_SIZE; i++)
+                {
+                    Response[4U + i] = Dcm_AuthChallenge[i];
+                }
+                *ResponseLength = (uint32)(4U + CRYPTO_SHA256_DIGEST_SIZE);
+            }
+        }
+    }
+    else if (RequestLength != (uint32)(4U + SEC_CERT_SIZE + CRYPTO_ECDSA_SIGNATURE_LENGTH))
+    {
+        nrc = DCM_NRC_INCORRECT_MESSAGE_LENGTH;
+    }
+    else if (Dcm_AuthPending == 0U)
+    {
+        nrc = DCM_NRC_REQUEST_SEQUENCE_ERROR;
+    }
+    else
+    {
+        const uint8 * certificate = &Request[4];
+        const uint8 * proof = &Request[4U + SEC_CERT_SIZE];
+
+        Dcm_AuthPending = 0U;
+        verified = E_NOT_OK;
+        /* Algorithm indicator 0x0000: ECDSA P-256 with SHA-256. */
+        if ((Request[2] != 0U) || (Request[3] != 0U))
+        {
+            nrc = DCM_NRC_REQUEST_OUT_OF_RANGE;
+        }
+        else if (Dcm_importTesterCertificate(certificate, key) == 0U)
+        {
+            if ((Crypto_HashStart() == E_OK)
+                && (Crypto_HashUpdate((const uint8 *)"CHASPOO", 7U) == E_OK)
+                && (Crypto_HashUpdate(Dcm_AuthChallenge, (uint16)sizeof(Dcm_AuthChallenge)) == E_OK)
+                && (Crypto_HashUpdate(certificate, (uint16)SEC_CERT_SIZE) == E_OK)
+                && (Crypto_HashFinish(digest) == E_OK))
+            {
+                verified = Crypto_EcdsaVerify(config->DcmAuthTesterKeyId, digest, proof);
+            }
+        }
+        if (nrc != 0U)
+        {
+            /* A malformed proof does not count as a wrong key. */
+        }
+        else if (verified == E_OK)
+        {
+            Dcm_Security = config->DcmAuthLevel;
+            Dcm_WrongKeys = 0U;
+            Dcm_SeedLevel = 0U;
+            IdsM_SecurityAccess(config->DcmAuthLevel, STD_TRUE);
+            if (Suppressed)
+            {
+                nrc = DCM_NRC_NO_RESPONSE;
+            }
+            else
+            {
+                Response[0] = (uint8)(DCM_SID_SECURITY_ACCESS + DCM_POSITIVE_OFFSET);
+                Response[1] = SubFunction;
+                *ResponseLength = 2U;
+            }
+        }
+        else
+        {
+            Dcm_WrongKeys++;
+            IdsM_SecurityAccess(config->DcmAuthLevel, STD_FALSE);
+            nrc = (Dcm_WrongKeys >= config->DcmSecurityAttemptsMax) ? DCM_NRC_EXCEEDED_ATTEMPTS
+                                                                  : DCM_NRC_INVALID_KEY;
+        }
+    }
+    return nrc;
+}
+
+/**
  * @brief Service 0x27: request a seed or send a key.
- * @return 0, 0x12, 0x22, 0x24, 0x35 or 0x36.
+ * @description Sub-functions 0x01 to 0x06 use the seed and key callbacks
+ *   of a level. Sub-functions 0x07 and 0x08 are the asymmetric variant of
+ *   ISO 14229-1:2020: a proof of ownership with a certificate in one
+ *   round trip, granted at DcmAuthLevel.
+ * @return 0, 0x12, 0x13, 0x22, 0x24, 0x31, 0x33, 0x35 or 0x36.
  */
 uint8 Dcm_DspSecurityAccess(const uint8 * Request, uint32 RequestLength,
                                       uint8 * Response, uint32 * ResponseLength, uint32 ResponseCapacity)
 {
     uint8 nrc = 0U;
     const uint8 subFunction = (uint8)(Request[1] & 0x7FU);
-    const boolean requestSeed = (boolean)((subFunction & 1U) != 0U);
-    const uint8 level = (uint8)((requestSeed ? (subFunction + 1U) : subFunction) / 2U);
-    const Dcm_SecurityRowType * row = Dcm_DslFindSecurity(level);
+    const boolean suppressed = (boolean)((Request[1] & 0x80U) != 0U);
+    const Dcm_ConfigType * config = Dcm_DslConfig();
 
-    if (Dcm_WrongKeys >= Dcm_DslConfig()->DcmSecurityAttemptsMax)
+    if ((subFunction == 0x07U) || (subFunction == 0x08U))
     {
-        nrc = DCM_NRC_EXCEEDED_ATTEMPTS;
-    }
-    else if ((subFunction == 0U) || (row == NULL_PTR))
-    {
-        nrc = DCM_NRC_SUBFUNCTION_NOT_SUPPORTED;
-    }
-    else if (RequestLength < 2U)
-    {
-        nrc = DCM_NRC_INCORRECT_MESSAGE_LENGTH;
-    }
-    else if (requestSeed)
-    {
-        if (Dcm_Security >= level)
+        if (config->DcmAuthLevel == 0U)
         {
             nrc = DCM_NRC_SUBFUNCTION_NOT_SUPPORTED;
         }
-        else if (ResponseCapacity < (uint32)(2U + row->DcmSeedLength))
+        else if (RequestLength < 4U)
         {
-            nrc = DCM_NRC_RESPONSE_TOO_LONG;
+            nrc = DCM_NRC_INCORRECT_MESSAGE_LENGTH;
         }
-        else if (row->DcmGetSeed(level, &Response[2]) != E_OK)
+        else if (Dcm_WrongKeys >= config->DcmSecurityAttemptsMax)
         {
-            nrc = DCM_NRC_CONDITIONS_NOT_CORRECT;
+            nrc = DCM_NRC_EXCEEDED_ATTEMPTS;
         }
         else
         {
-            Dcm_SeedLevel = level;
-            Response[0] = (uint8)(DCM_SID_SECURITY_ACCESS + DCM_POSITIVE_OFFSET);
-            Response[1] = subFunction;
-            *ResponseLength = (uint32)(2U + row->DcmSeedLength);
+            nrc = Dcm_DspProofOfOwnershipZero(Request, RequestLength, Response, ResponseLength,
+                                              ResponseCapacity, subFunction, suppressed);
         }
-    }
-    else if (Dcm_SeedLevel != level)
-    {
-        nrc = DCM_NRC_REQUEST_SEQUENCE_ERROR;
     }
     else
     {
-        const uint8 keyLength = (uint8)(RequestLength - 2U);
+        const boolean requestSeed = (boolean)((subFunction & 1U) != 0U);
+        const uint8 level = (uint8)((requestSeed ? (subFunction + 1U) : subFunction) / 2U);
+        const Dcm_SecurityRowType * row = Dcm_DslFindSecurity(level);
 
-        if (row->DcmCompareKey(level, &Request[2], keyLength) == E_OK)
+        if (Dcm_WrongKeys >= config->DcmSecurityAttemptsMax)
         {
-            Dcm_Security = level;
-            Dcm_WrongKeys = 0U;
-            Dcm_SeedLevel = 0U;
-            IdsM_SecurityAccess(level, STD_TRUE);
-            Response[0] = (uint8)(DCM_SID_SECURITY_ACCESS + DCM_POSITIVE_OFFSET);
-            Response[1] = subFunction;
-            *ResponseLength = 2U;
+            nrc = DCM_NRC_EXCEEDED_ATTEMPTS;
+        }
+        else if ((subFunction == 0U) || (row == NULL_PTR))
+        {
+            nrc = DCM_NRC_SUBFUNCTION_NOT_SUPPORTED;
+        }
+        else if (RequestLength < 2U)
+        {
+            nrc = DCM_NRC_INCORRECT_MESSAGE_LENGTH;
+        }
+        else if (requestSeed)
+        {
+            if (Dcm_Security >= level)
+            {
+                nrc = DCM_NRC_SUBFUNCTION_NOT_SUPPORTED;
+            }
+            else if (ResponseCapacity < (uint32)(2U + row->DcmSeedLength))
+            {
+                nrc = DCM_NRC_RESPONSE_TOO_LONG;
+            }
+            else if (row->DcmGetSeed(level, &Response[2]) != E_OK)
+            {
+                nrc = DCM_NRC_CONDITIONS_NOT_CORRECT;
+            }
+            else
+            {
+                Dcm_SeedLevel = level;
+                Response[0] = (uint8)(DCM_SID_SECURITY_ACCESS + DCM_POSITIVE_OFFSET);
+                Response[1] = subFunction;
+                *ResponseLength = (uint32)(2U + row->DcmSeedLength);
+            }
+        }
+        else if (Dcm_SeedLevel != level)
+        {
+            nrc = DCM_NRC_REQUEST_SEQUENCE_ERROR;
         }
         else
         {
-            Dcm_WrongKeys++;
-            Dcm_SeedLevel = 0U;
-            IdsM_SecurityAccess(level, STD_FALSE);
-            nrc = (Dcm_WrongKeys >= Dcm_DslConfig()->DcmSecurityAttemptsMax)
-                      ? DCM_NRC_EXCEEDED_ATTEMPTS : DCM_NRC_INVALID_KEY;
+            const uint8 keyLength = (uint8)(RequestLength - 2U);
+
+            if (row->DcmCompareKey(level, &Request[2], keyLength) == E_OK)
+            {
+                Dcm_Security = level;
+                Dcm_WrongKeys = 0U;
+                Dcm_SeedLevel = 0U;
+                IdsM_SecurityAccess(level, STD_TRUE);
+                Response[0] = (uint8)(DCM_SID_SECURITY_ACCESS + DCM_POSITIVE_OFFSET);
+                Response[1] = subFunction;
+                *ResponseLength = 2U;
+            }
+            else
+            {
+                Dcm_WrongKeys++;
+                Dcm_SeedLevel = 0U;
+                IdsM_SecurityAccess(level, STD_FALSE);
+                nrc = (Dcm_WrongKeys >= config->DcmSecurityAttemptsMax)
+                          ? DCM_NRC_EXCEEDED_ATTEMPTS : DCM_NRC_INVALID_KEY;
+            }
         }
     }
     return nrc;
@@ -326,10 +531,7 @@ static uint8 Dcm_DspVerifyCertificate(const uint8 * Certificate, uint32 Length, 
                                       uint32 * ResponseLength, uint32 ResponseCapacity, uint8 SubFunction,
                                       boolean Suppressed)
 {
-    const Dcm_ConfigType * config = Dcm_DslConfig();
     uint8 key[CRYPTO_ECDSA_PUBLIC_KEY_LENGTH];
-    Crypto_KeyInfoType info;
-    uint32 now = 0U;
     uint8 nrc;
 
     if (Length != (uint32)SEC_CERT_SIZE)
@@ -340,52 +542,36 @@ static uint8 Dcm_DspVerifyCertificate(const uint8 * Certificate, uint32 Length, 
     {
         nrc = DCM_NRC_RESPONSE_TOO_LONG;
     }
-    else if (Dcm_Cbk_GetTime(&now) != E_OK)
-    {
-        nrc = DCM_NRC_CONDITIONS_NOT_CORRECT;
-    }
-    else if (SecCert_Verify(Certificate, config->DcmAuthCaKeyId, now, key) != E_OK)
-    {
-        nrc = DCM_NRC_REQUEST_OUT_OF_RANGE;
-    }
-    else if (SecCert_GetRole(Certificate) != SEC_CERT_ROLE_TESTER)
-    {
-        nrc = DCM_NRC_REQUEST_OUT_OF_RANGE;
-    }
-    /* The slot of the last tester key is emptied before the new key arrives. */
-    else if (((Crypto_KeyInfo(config->DcmAuthTesterKeyId, &info) == E_OK) && (info.Used != 0U)
-              && (Crypto_KeyErase(config->DcmAuthTesterKeyId) != E_OK))
-             || (Crypto_KeyImport(config->DcmAuthTesterKeyId, key, (uint16)sizeof(key), CRYPTO_KEY_USAGE_SIGNATURE_VERIFY)
-                 != E_OK))
-    {
-        nrc = DCM_NRC_CONDITIONS_NOT_CORRECT;
-    }
-    else if (Crypto_RandomGenerate(Dcm_AuthChallenge, (uint16)sizeof(Dcm_AuthChallenge)) != E_OK)
-    {
-        nrc = DCM_NRC_CONDITIONS_NOT_CORRECT;
-    }
     else
     {
-        uint8 i;
-        Dcm_AuthPending = 1U;
-        nrc = 0U;
-        if (!Suppressed)
+        nrc = Dcm_importTesterCertificate(Certificate, key);
+    }
+    if (nrc == 0U)
+    {
+        nrc = DCM_NRC_CONDITIONS_NOT_CORRECT;
+        if (Crypto_RandomGenerate(Dcm_AuthChallenge, (uint16)sizeof(Dcm_AuthChallenge)) == E_OK)
         {
-            Response[0] = (uint8)(DCM_SID_AUTHENTICATION + DCM_POSITIVE_OFFSET);
-            Response[1] = SubFunction;
-            Response[2] = 0U;
-            Response[3] = 0U;
-            Response[4] = 0U;
-            Response[5] = (uint8)CRYPTO_SHA256_DIGEST_SIZE;
-            for (i = 0U; i < (uint8)CRYPTO_SHA256_DIGEST_SIZE; i++)
+            uint8 i;
+            Dcm_AuthPending = 1U;
+            nrc = 0U;
+            if (!Suppressed)
             {
-                Response[6U + i] = Dcm_AuthChallenge[i];
+                Response[0] = (uint8)(DCM_SID_AUTHENTICATION + DCM_POSITIVE_OFFSET);
+                Response[1] = SubFunction;
+                Response[2] = 0U;
+                Response[3] = 0U;
+                Response[4] = 0U;
+                Response[5] = (uint8)CRYPTO_SHA256_DIGEST_SIZE;
+                for (i = 0U; i < (uint8)CRYPTO_SHA256_DIGEST_SIZE; i++)
+                {
+                    Response[6U + i] = Dcm_AuthChallenge[i];
+                }
+                *ResponseLength = (uint32)(6U + CRYPTO_SHA256_DIGEST_SIZE);
             }
-            *ResponseLength = (uint32)(6U + CRYPTO_SHA256_DIGEST_SIZE);
-        }
-        else
-        {
-            nrc = DCM_NRC_NO_RESPONSE;
+            else
+            {
+                nrc = DCM_NRC_NO_RESPONSE;
+            }
         }
     }
     return nrc;
