@@ -42,8 +42,8 @@ static const uint8 P256_P_Bytes[32] =
 /* R^2 modulo the prime, for the step into the Montgomery domain. */
 static const uint8 P256_R2_P_Bytes[32] =
 {
-    0x03U, 0x00U, 0x00U, 0x00U, 0xFFU, 0xFFU, 0xFFU, 0xFBU, 0xFFU, 0xFFU, 0xFFU, 0xFEU, 0xFFU, 0xFFU, 0xFFU, 0xFDU,
-    0x04U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U
+    0x00U, 0x00U, 0x00U, 0x04U, 0xFFU, 0xFFU, 0xFFU, 0xFDU, 0xFFU, 0xFFU, 0xFFU, 0xFFU, 0xFFU, 0xFFU, 0xFFU, 0xFEU,
+    0xFFU, 0xFFU, 0xFFU, 0xFBU, 0xFFU, 0xFFU, 0xFFU, 0xFFU, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x00U, 0x03U
 };
 /* The order of the group, big-endian bytes. */
 static const uint8 P256_N_Bytes[32] =
@@ -147,9 +147,9 @@ static void P256_Copy(const uint32 in[P256_WORDS], uint32 out[P256_WORDS])
  */
 static uint8 P256_Ge(const uint32 a[P256_WORDS], const uint32 b[P256_WORDS])
 {
-    int8 i;
+    sint8 i;
 
-    for (i = (int8)(P256_WORDS - 1U); i >= 0; i--)
+    for (i = (sint8)(P256_WORDS - 1U); i >= 0; i--)
     {
         if (a[i] != b[i])
         {
@@ -219,15 +219,19 @@ static void P256_Add(const uint32 a[P256_WORDS], const uint32 b[P256_WORDS], con
     }
     if (carry != 0U)
     {
-        P256_ReduceOnce(r, m);
+        /* The sum is 2^256 + r, which is congruent to r + (2^256 - m) modulo m. */
+        uint32 addend = 1U;
+
+        for (i = 0U; i < P256_WORDS; i++)
+        {
+            sum = ((uint64)r[i]) + ((uint32)(~m[i])) + addend;
+            r[i] = (uint32)sum;
+            addend = (uint32)(sum >> 32);
+        }
     }
-    else if (P256_Ge(r, m) != 0U)
+    if (P256_Ge(r, m) != 0U)
     {
         P256_ReduceOnce(r, m);
-    }
-    else
-    {
-        /* Already reduced. */
     }
 }
 
@@ -272,12 +276,12 @@ static void P256_Sub(const uint32 a[P256_WORDS], const uint32 b[P256_WORDS], con
 static void P256_MontMul(const uint32 a[P256_WORDS], const uint32 b[P256_WORDS], const uint32 m[P256_WORDS],
                          uint32 n0, uint32 r[P256_WORDS])
 {
-    uint32 t[P256_WORDS + 1U];
-    uint32 overflow = 0U;
+    /* Two extra words hold the carry of the additions. */
+    uint32 t[P256_WORDS + 2U];
     uint8 i;
     uint8 j;
 
-    for (i = 0U; i <= P256_WORDS; i++)
+    for (i = 0U; i < (P256_WORDS + 2U); i++)
     {
         t[i] = 0U;
     }
@@ -287,7 +291,7 @@ static void P256_MontMul(const uint32 a[P256_WORDS], const uint32 b[P256_WORDS],
         uint32 carry = 0U;
         uint32 multiple;
 
-        /* t = t + a[i] * b, one word pair at a time. */
+        /* t = t + a[i] * b. */
         for (j = 0U; j < P256_WORDS; j++)
         {
             sum = ((uint64)t[j]) + (((uint64)a[i]) * b[j]) + carry;
@@ -296,21 +300,24 @@ static void P256_MontMul(const uint32 a[P256_WORDS], const uint32 b[P256_WORDS],
         }
         sum = ((uint64)t[P256_WORDS]) + carry;
         t[P256_WORDS] = (uint32)sum;
-        overflow += (uint32)(sum >> 32);
-        /* t = (t + multiple * m) / 2^32; multiple makes the low word 0 before the shift. */
+        t[P256_WORDS + 1U] += (uint32)(sum >> 32);
+        /* t = (t + multiple * m) / 2^32; multiple clears the low word before the shift. */
         multiple = t[0] * n0;
-        sum = ((uint64)t[0]) + (((uint64)multiple) * m[0]);
-        carry = (uint32)(sum >> 32);
-        for (j = 1U; j < P256_WORDS; j++)
+        carry = 0U;
+        for (j = 0U; j < P256_WORDS; j++)
         {
             sum = ((uint64)t[j]) + (((uint64)multiple) * m[j]) + carry;
-            t[j - 1U] = (uint32)sum;
+            t[j] = (uint32)sum;
             carry = (uint32)(sum >> 32);
         }
         sum = ((uint64)t[P256_WORDS]) + carry;
-        t[P256_WORDS - 1U] = (uint32)sum;
-        t[P256_WORDS] = (uint32)(sum >> 32) + overflow;
-        overflow = 0U;
+        t[P256_WORDS] = (uint32)sum;
+        t[P256_WORDS + 1U] += (uint32)(sum >> 32);
+        for (j = 0U; j <= P256_WORDS; j++)
+        {
+            t[j] = t[j + 1U];
+        }
+        t[P256_WORDS + 1U] = 0U;
     }
     P256_Copy(t, r);
     if ((t[P256_WORDS] != 0U) || (P256_Ge(t, m) != 0U))
@@ -370,10 +377,10 @@ static void P256_ExpMod(const uint32 base[P256_WORDS], const uint32 exponent[P25
     uint32 result[P256_WORDS];
     uint32 montBase[P256_WORDS];
     uint8 started = 0U;
-    int16 bit;
+    sint16 bit;
 
     P256_ToMont(base, m, n0, r2, montBase);
-    for (bit = (int16)((P256_WORDS * 32U) - 1); bit >= 0; bit--)
+    for (bit = (sint16)((P256_WORDS * 32U) - 1); bit >= 0; bit--)
     {
         if (started != 0U)
         {
@@ -448,6 +455,9 @@ static void P256_Double(P256_Point * point)
     P256_Sub(point->X, zz, P256_P, m);
     P256_Add(point->X, zz, P256_P, t);
     P256_MontMul(m, t, P256_P, P256_N0_P, m);
+    P256_Copy(m, t);
+    P256_Add(m, m, P256_P, m);
+    P256_Add(m, t, P256_P, m);
     P256_MontMul(m, m, P256_P, P256_N0_P, x3);
     P256_Add(s, s, P256_P, t);
     P256_Sub(x3, t, P256_P, x3);
@@ -553,7 +563,7 @@ static void P256_Multiply(const uint32 scalar[P256_WORDS], const uint32 ax[P256_
                           P256_Point * result)
 {
     uint8 k;
-    int16 bit;
+    sint16 bit;
 
     for (k = 0U; k < P256_WORDS; k++)
     {
@@ -561,7 +571,7 @@ static void P256_Multiply(const uint32 scalar[P256_WORDS], const uint32 ax[P256_
         result->Y[k] = 0U;
         result->Z[k] = 0U;
     }
-    for (bit = (int16)((P256_WORDS * 32U) - 1); bit >= 0; bit--)
+    for (bit = (sint16)((P256_WORDS * 32U) - 1); bit >= 0; bit--)
     {
         P256_Double(result);
         if (((scalar[(uint8)(bit >> 5)] >> ((uint32)bit & 0x1FU)) & 1U) != 0U)
@@ -579,6 +589,7 @@ static uint8 P256_ToAffine(const P256_Point * point, uint32 x[P256_WORDS], uint3
 {
     uint32 zInv[P256_WORDS];
     uint32 zInv2[P256_WORDS];
+    uint32 zInv3[P256_WORDS];
     uint32 zm[P256_WORDS];
 
     if (P256_IsZero(point->Z) != 0U)
@@ -589,11 +600,11 @@ static uint8 P256_ToAffine(const P256_Point * point, uint32 x[P256_WORDS], uint3
     P256_ExpMod(zInv, P256_PMinusTwo, P256_P, P256_N0_P, P256_R2_P_Bytes, zInv);
     P256_ToMont(zInv, P256_P, P256_N0_P, P256_R2_P_Bytes, zm);
     P256_MontMul(zm, zm, P256_P, P256_N0_P, zInv2);
-    P256_MontMul(point->X, zInv2, P256_P, P256_N0_P, zm);
-    P256_FromMont(zm, P256_P, P256_N0_P, x);
-    P256_MontMul(zInv2, zm, P256_P, P256_N0_P, zm);
-    P256_MontMul(point->Y, zm, P256_P, P256_N0_P, zm);
-    P256_FromMont(zm, P256_P, P256_N0_P, y);
+    P256_MontMul(point->X, zInv2, P256_P, P256_N0_P, zInv3);
+    P256_FromMont(zInv3, P256_P, P256_N0_P, x);
+    P256_MontMul(zInv2, zm, P256_P, P256_N0_P, zInv2);
+    P256_MontMul(point->Y, zInv2, P256_P, P256_N0_P, zInv2);
+    P256_FromMont(zInv2, P256_P, P256_N0_P, y);
     return 0U;
 }
 
