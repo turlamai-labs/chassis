@@ -52,6 +52,13 @@ docs/          规范、架构、需求、路线
 | LIN | Lin（主节点为主） | LinIf | LinTp（ISO 17987-7） | Dcm 经 LinTp | 调度表由配置生成 |
 | Ethernet | Eth（MAC、MDIO、交换机） | EthIf | TcpIp（接 lwIP）、SoAd | Dcm 经 DoIP（ISO 13400） | gPTP 时间同步 |
 
+## 以太网（Eth、EthIf、TcpIp、SoAd、DoIP）
+
+驱动层是 `Eth`（`include/Eth.h`，按 AUTOSAR SWS Eth Driver）：控制器模式、链路速率与双工、MII 寄存器访问、物理地址过滤，以及按缓冲区交接的发送：上层用 `Eth_ProvideTxBuffer` 取一个发送缓冲区、填好完整帧（目的地址、源地址、EtherType、负载，不含 FCS）后交给 `Eth_Transmit`，缓冲区在驱动用 `EthIf_TxConfirmation` 确认前属于驱动。接收采用推送模型：驱动在 `EthIf_RxIndication` 里把帧交给接口层，帧在调用返回前属于驱动，接口层及其用户需要保留的内容必须拷贝；栈不提供 `Eth_Receive`。`ports/host/Eth_Host.c` 是主机参考驱动：两个控制器接在同一根线上，`Eth_Host_SetPeer` 指定谁收谁的帧，`Eth_Host_Process` 完成上线、接收指示和发送确认。
+
+接口层是 `EthIf`（`src/bus/EthIf/EthIf.c`，按 AUTOSAR SWS Eth Interface）：它保存每个控制器的运行模式（`ETHIF_CS_DOWN`/`ETHIF_CS_ACTIVE`）和发送状态（`ETHIF_TX_OFFLINE` 时丢弃用户的帧并释放缓冲区），把上层对模式、链路、物理地址和过滤的调用转给驱动，并按 EtherType 把收到的帧交给配置里的用户（`EthIf_RxDispatch` 表；IP 帧的用户是后续的 `TcpIp`），没有用户的 EtherType 直接丢弃。`ETHIF_VLAN_SUPPORT` 打开时，每个控制器可带一个 VLAN 标识：`EthIf_ProvideTxBuffer` 为标签在缓冲区末尾留出 4 字节，`EthIf_Transmit` 把 EtherType 和负载后移、在源地址后插入 0x8100 标签；接收方向标签标识须等于本控制器的标识，接口层把标签从驱动缓冲区里就地移除后再交给用户，标识不符的帧丢弃并报 `ETHIF_E_INVALID_VLAN`。
+
+后续：`TcpIp`（AUTOSAR SWS，引擎接 lwIP）、`SoAd`、`DoIP`（ISO 13400-2 服务端）、按 TC8 用例组织的测试、gPTP 与以太网网络管理。
 ## 事件存储（Dem）
 
 `Dem`（`src/core/Dem/Dem.c`）为配置表里的每个事件（`Dem_EventType`，一个 DTC）保存一个 ISO 14229-1 的状态字节。状态只由四件事驱动：事件报告（`Dem_SetEventStatus`，FAILED 置位失败位与 pending/confirmed，PASSED 清 testFailed）、操作周期开始（`Dem_OperationCycleStart`，忘掉上周期失败、标记本周期未测试）、清除 DTC（`Dem_ClearDTC`，0xFFFFFF 全清，否则按组匹配）、初始化（`Dem_Init` 置 0x50）。读取接口是 `Dem_GetDTCStatusAvailability`、`Dem_GetNumberOfDTCByStatusMask` 与 `Dem_GetDTCByStatusMask`，`Dcm` 的 0x19 与 0x14 直接建立在它们之上。`Dem` 不决定事件是否失败，判定在应用或 `FiM` 里；它只记录结果。持久化（NvM 里的冻结帧）在 `NvM` 之后接入。
@@ -112,7 +119,7 @@ docs/          规范、架构、需求、路线
 
 ## 程序更新（FBL）
 
-FBL 是独立的应用，复用本仓的 Can、CanIf、PduR、CanTp、Fls、Crc、Dcm（只保留刷写相关的服务：0x10、0x11、0x27、0x28、0x31、0x34 到 0x37、0x3E）。以太网车型增加 DoIP 作为传输通道。刷写流程是：进入编程会话 → 安全访问 → 擦除 → 下载 → 校验 → 依赖检查 → 复位。下载由 0x34 宣布地址、长度与最大块长度，0x36 逐块写入，0x37 结束；三个服务的动作（范围检查与擦除、写入、结束）由 `Dcm_Cbk.h` 的回调交给项目，回调返回否定的应答码。每个 0x36 块带保护字段：CMAC 模式（默认 8 字节）用配置的密钥槽做 AES-CMAC，签名模式用 64 字节的 ECDSA 签名；两种方式都覆盖 SHA-256(4 字节大端地址 ‖ 块序号 ‖ 数据)，所以篡改的数据、错位的块和重放的块都会被拒绝（0x33）。块长度由最小的物理协议行接收缓冲减去头部与保护字段得出，功能寻址不参与下载。会话切换终止未完成的下载。FBL 侧的 `Fbl_Prog` 实现这三个回调：下载只能落在配置的目标槽内、从擦除块开始，经 `Fls` 擦除与写入；它还实现两个编程例程：0xFF01 编程依赖检查交给项目回调，0xFF02 存储检查对目标槽运行 `Fbl_VerifyImage`，通过后把镜像头里（被签名覆盖）的安全版本经项目回调持久化为防回滚计数，旧镜像从此既不能通过验签也不能启动；启动时的最小版本回调与刷写时的计数回调指向同一份存储（Fee 块或一次性可编程位）。身份认证（0x29）用证书而不是预共享密钥：`SecCert` 定义 160 字节的紧凑证书（96 字节头：魔数、版本、角色、序列号、有效期、P-256 公钥；其后是信任锚对头的 ECDSA 签名），ECU 不需要 X.509 解析器。流程是 0x01 验证测试者证书（信任锚在 `DcmAuthCaKeyId`，有效期用 `Dcm_Cbk_GetTime`，角色须为测试者）并把证书里的公钥导入 `DcmAuthTesterKeyId`、回答 32 字节随机挑战 → 0x03 测试者用私钥对 SHA-256("CHASPOO" ‖ 挑战) 签名，ECU 验签后授予 `DcmAuthLevel`；挑战只能用一次，0x00 取消认证降回等级 0 并擦除测试者密钥。待做：0x27 非对称变体。
+FBL 是独立的应用，复用本仓的 Can、CanIf、PduR、CanTp、Fls、Crc、Dcm（只保留刷写相关的服务：0x10、0x11、0x27、0x28、0x31、0x34 到 0x37、0x3E）。以太网车型增加 DoIP 作为传输通道。刷写流程是：进入编程会话 → 安全访问 → 擦除 → 下载 → 校验 → 依赖检查 → 复位。下载由 0x34 宣布地址、长度与最大块长度，0x36 逐块写入，0x37 结束；三个服务的动作（范围检查与擦除、写入、结束）由 `Dcm_Cbk.h` 的回调交给项目，回调返回否定的应答码。每个 0x36 块带保护字段：CMAC 模式（默认 8 字节）用配置的密钥槽做 AES-CMAC，签名模式用 64 字节的 ECDSA 签名；两种方式都覆盖 SHA-256(4 字节大端地址 ‖ 块序号 ‖ 数据)，所以篡改的数据、错位的块和重放的块都会被拒绝（0x33）。块长度由最小的物理协议行接收缓冲减去头部与保护字段得出，功能寻址不参与下载。会话切换终止未完成的下载。FBL 侧的 `Fbl_Prog` 实现这三个回调：下载只能落在配置的目标槽内、从擦除块开始，经 `Fls` 擦除与写入；它还实现两个编程例程：0xFF01 编程依赖检查交给项目回调，0xFF02 存储检查对目标槽运行 `Fbl_VerifyImage`，通过后把镜像头里（被签名覆盖）的安全版本经项目回调持久化为防回滚计数，旧镜像从此既不能通过验签也不能启动；启动时的最小版本回调与刷写时的计数回调指向同一份存储（Fee 块或一次性可编程位）。身份认证（0x29）用证书而不是预共享密钥：`SecCert` 定义 160 字节的紧凑证书（96 字节头：魔数、版本、角色、序列号、有效期、P-256 公钥；其后是信任锚对头的 ECDSA 签名），ECU 不需要 X.509 解析器。流程是 0x01 验证测试者证书（信任锚在 `DcmAuthCaKeyId`，有效期用 `Dcm_Cbk_GetTime`，角色须为测试者）并把证书里的公钥导入 `DcmAuthTesterKeyId`、回答 32 字节随机挑战 → 0x03 测试者用私钥对 SHA-256("CHASPOO" ‖ 挑战) 签名，ECU 验签后授予 `DcmAuthLevel`；挑战只能用一次，0x00 取消认证降回等级 0 并擦除测试者密钥。0x27 的非对称变体（ISO 14229-1:2020 的 0x07/0x08）走同一套证书：0x07 回算法标识 0x0000（ECDSA P-256 + SHA-256）和随机挑战，0x08 一次带上证书和对 SHA-256("CHASPOO" ‖ 挑战 ‖ 证书) 的签名，证书经信任锚验证后用其公钥验签，通过即授予 DcmAuthLevel；挑战一次即废，失败按错误密钥计入 DcmSecurityAttemptsMax。
 
 应用镜像的格式（`Fbl_Types.h`，小端）：64 字节的头 + 负载 + 64 字节的 ECDSA P-256 签名（r‖s）。头的布局是：偏移 0 魔数 `CHASIMG\0`（8 字节）、8 格式版本 u16（=1）、10 头长度 u16（=64）、12 镜像长度 u32（头 + 负载，不含签名，8 的倍数）、16 安全版本 u32（防回滚计数）、20 标志 u32（bit0 置位表示镜像完整）、24 起保留 40 字节。签名覆盖 SHA-256(头‖负载)，由 `Crypto` 的分段哈希与 `Crypto_EcdsaVerify` 计算，设备里只放验签公钥（`Fbl_ConfigType.FblVerificationKeyId` 指定的密钥槽）。
 

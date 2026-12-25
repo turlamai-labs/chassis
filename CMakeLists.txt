@@ -44,6 +44,7 @@ add_library(chassis_core STATIC
     src/tp/CanTp/CanTp.c
     src/bus/CanIf/CanIf.c
     src/bus/PduR/PduR.c
+    src/bus/EthIf/EthIf.c
     src/tp/CanTp/CanTp_Rx.c
     src/core/Dem/Dem.c
     src/core/Fee/Fee.c
@@ -58,8 +59,8 @@ add_library(chassis_core STATIC
     src/core/Dcm/Dcm_Dsp.c)
 
 target_include_directories(chassis_core PUBLIC include)
-target_include_directories(chassis_core PRIVATE src src/tp/CanTp src/bus/CanIf src/bus/PduR src/core/Dem src/core/Dcm src/core/Fee src/core/NvM src/security/Crypto src/security/SecOC src/security/IdsM src/security/SecCert src/boot/Fbl)
-target_include_directories(chassis_core PRIVATE ${CHASSIS_CONFIG_DIR})
+target_include_directories(chassis_core PRIVATE src src/tp/CanTp src/bus/CanIf src/bus/PduR src/bus/EthIf src/core/Dem src/core/Dcm src/core/Fee src/core/NvM src/security/Crypto src/security/SecOC src/security/IdsM src/security/SecCert src/boot/Fbl)
+target_include_directories(chassis_core PRIVATE ${CHASSIS_CONFIG_DIR} ${CMAKE_SOURCE_DIR}/test/config/ethif)
 
 if(CHASSIS_BUILD_TESTS)
     enable_testing()
