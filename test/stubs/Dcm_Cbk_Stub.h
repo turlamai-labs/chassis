@@ -149,3 +149,27 @@ uint8 Dcm_Cbk_Stub_LastIoControl(uint16 * did, const uint8 ** state, uint32 * le
 Std_ReturnType Dcm_Cbk_Stub_WriteSecret(uint16 did, const uint8 * data, uint32 length);
 
 #endif /* DCM_CBK_STUB_H */
+
+/**
+ * @brief Let the request download callback fail every range.
+ * @param[in] refuse Non-zero to fail.
+ */
+void Dcm_Cbk_Stub_RefuseDownload(int refuse);
+
+/**
+ * @brief Let the transfer data callback fail every block.
+ * @param[in] refuse Non-zero to fail.
+ */
+void Dcm_Cbk_Stub_RefuseTransfer(int refuse);
+
+/**
+ * @brief Let the request transfer exit callback fail.
+ * @param[in] refuse Non-zero to fail.
+ */
+void Dcm_Cbk_Stub_RefuseExit(int refuse);
+
+/**
+ * @brief Number of bytes the transfer data callback wrote since the last download.
+ * @return The number of bytes.
+ */
+uint32 Dcm_Cbk_Stub_DownloadWritten(void);

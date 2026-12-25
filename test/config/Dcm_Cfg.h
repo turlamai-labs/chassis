@@ -13,6 +13,9 @@
 #define DCM_SECURITY_ATTEMPTS_MAX (3U)
 #define DCM_TX_BUFFER_SIZE (32U)
 #define DCM_VERSION_INFO_API STD_OFF
+#define DCM_DOWNLOAD_PROTECTION DCM_DOWNLOAD_PROTECTION_CMAC
+#define DCM_DOWNLOAD_MAC_LENGTH (8U)
+#define DCM_DOWNLOAD_KEY_ID (3U)
 
 /* Sizes of the configuration tables. */
 #define DCM_RX_SDU_COUNT (2U)
@@ -21,7 +24,7 @@
 #define DCM_SESSION_ROW_COUNT (3U)
 #define DCM_SECURITY_LEVEL_COUNT (1U)
 #define DCM_DID_COUNT (2U)
-#define DCM_SERVICE_COUNT (11U)
+#define DCM_SERVICE_COUNT (14U)
 
 /* Identifiers of the configured instances towards the upper layer. */
 #define DCM_RX_SDU_DIAG_REQUEST_PHYSICAL (0U)
@@ -46,6 +49,9 @@
 #define DCM_SERVICE_READ_DTC_INFORMATION (8U)
 #define DCM_SERVICE_ROUTINE_CONTROL (9U)
 #define DCM_SERVICE_IO_CONTROL_BY_ID (10U)
+#define DCM_SERVICE_REQUEST_DOWNLOAD (11U)
+#define DCM_SERVICE_TRANSFER_DATA (12U)
+#define DCM_SERVICE_REQUEST_TRANSFER_EXIT (13U)
 
 extern const Dcm_ConfigType Dcm_Configuration;
 

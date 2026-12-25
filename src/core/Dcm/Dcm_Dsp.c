@@ -23,6 +23,7 @@
 #include "Dcm_Internal.h"
 #include "Dcm_Services.h"
 #include "IdsM.h"
+#include "Crypto.h"
 
 /* Service identifiers of ISO 14229. */
 #define DCM_SID_DIAGNOSTIC_SESSION_CONTROL   (0x10U)
@@ -35,6 +36,9 @@
 #define DCM_SID_SECURITY_ACCESS              (0x27U)
 #define DCM_SID_INPUT_OUTPUT_CONTROL_BY_IDENTIFIER (0x2FU)
 #define DCM_SID_ROUTINE_CONTROL              (0x31U)
+#define DCM_SID_REQUEST_DOWNLOAD             (0x34U)
+#define DCM_SID_TRANSFER_DATA                (0x36U)
+#define DCM_SID_REQUEST_TRANSFER_EXIT        (0x37U)
 #define DCM_SID_TESTER_PRESENT               (0x3EU)
 
 /* Sub-functions of service 0x19. */
@@ -80,12 +84,7 @@ uint8 Dcm_DspSessionControl(const uint8 * Request, uint32 RequestLength,
         /* P2 is reported in milliseconds, P2* in units of ten milliseconds. */
         const uint16 p2Star = (uint16)(row->DcmP2StarServerMaxMs / 10U);
 
-        Dcm_Session = row->DcmSessionId;
-        Dcm_Security = 0U;
-        Dcm_WrongKeys = 0U;
-        Dcm_SeedLevel = 0U;
-        Dcm_DslRestartS3();
-        Dcm_Cbk_SessionChanged(row->DcmSessionId);
+        Dcm_DslEnterSession(row->DcmSessionId);
 
         Response[0] = (uint8)(DCM_SID_DIAGNOSTIC_SESSION_CONTROL + DCM_POSITIVE_OFFSET);
         Response[1] = subFunction;
@@ -584,6 +583,305 @@ uint8 Dcm_DspInputOutputControlByIdentifier(const uint8 * Request, uint32 Reques
                 Response[3] = controlParameter;
                 *ResponseLength = 4U;
             }
+        }
+    }
+    return nrc;
+}
+
+/**
+ * @brief Bytes every block of a download carries after its data: the MAC or the signature.
+ * @param[in] Config The configuration of the diagnostic manager.
+ * @return The length of the proof, 0 when the blocks are not protected.
+ */
+uint8 Dcm_DspDownloadProofLength(const Dcm_ConfigType * Config)
+{
+    uint8 length = 0U;
+
+    if (Config->DcmDownloadProtection == DCM_DOWNLOAD_PROTECTION_CMAC)
+    {
+        length = Config->DcmDownloadMacLength;
+    }
+    else if (Config->DcmDownloadProtection == DCM_DOWNLOAD_PROTECTION_SIGNATURE)
+    {
+        length = CRYPTO_ECDSA_SIGNATURE_LENGTH;
+    }
+    return length;
+}
+
+/**
+ * @brief Hash what a block protects: the big-endian address, the block
+ *        sequence counter and the data.
+ * @param[in] Address Address the block is written to.
+ * @param[in] Counter Block sequence counter of the request.
+ * @param[in] Data Block bytes.
+ * @param[in] Length Number of bytes.
+ * @param[out] Digest[CRYPTO_SHA256_DIGEST_SIZE] SHA-256 of the three parts.
+ * @return E_OK when the digest was written.
+ */
+static Std_ReturnType Dcm_downloadDigest(uint32 Address, uint8 Counter, const uint8 * Data, uint32 Length,
+                                          uint8 Digest[CRYPTO_SHA256_DIGEST_SIZE])
+{
+    uint8 header[5];
+    uint32 offset = 0U;
+    Std_ReturnType result;
+
+    header[0] = (uint8)(Address >> 24);
+    header[1] = (uint8)(Address >> 16);
+    header[2] = (uint8)(Address >> 8);
+    header[3] = (uint8)Address;
+    header[4] = Counter;
+    result = Crypto_HashStart();
+    if (result == E_OK)
+    {
+        result = Crypto_HashUpdate(header, 5U);
+    }
+    while ((result == E_OK) && (offset < Length))
+    {
+        const uint16 chunk = (uint16)(((Length - offset) > 1024U) ? 1024U : (Length - offset));
+
+        result = Crypto_HashUpdate(&Data[offset], chunk);
+        offset += (uint32)chunk;
+    }
+    if (result == E_OK)
+    {
+        result = Crypto_HashFinish(Digest);
+    }
+    return result;
+}
+
+/**
+ * @brief Check the MAC or the signature that follows the data of one block.
+ * @param[in] Address Address the block is written to.
+ * @param[in] Counter Block sequence counter of the request.
+ * @param[in] Data Block bytes.
+ * @param[in] Length Number of data bytes.
+ * @param[in] Proof The MAC or the signature of the block.
+ * @return STD_TRUE when the block is authentic, STD_FALSE when the proof
+ *         is wrong or the key can not be used.
+ */
+static boolean Dcm_downloadBlockIsAuthentic(uint32 Address, uint8 Counter, const uint8 * Data, uint32 Length,
+                                            const uint8 * Proof)
+{
+    uint8 digest[CRYPTO_SHA256_DIGEST_SIZE];
+    const uint8 keyId = Dcm_DslConfig()->DcmDownloadKeyId;
+    boolean authentic = STD_FALSE;
+
+    if (Dcm_downloadDigest(Address, Counter, Data, Length, digest) == E_OK)
+    {
+        if (Dcm_DslConfig()->DcmDownloadProtection == DCM_DOWNLOAD_PROTECTION_CMAC)
+        {
+            uint8 tagLength = Dcm_DslConfig()->DcmDownloadMacLength;
+
+            authentic = (boolean)((Crypto_AesCmac(keyId, digest, CRYPTO_SHA256_DIGEST_SIZE, (uint8 *)Proof, &tagLength,
+                                                 STD_FALSE) == E_OK) && (tagLength == Dcm_DslConfig()->DcmDownloadMacLength));
+        }
+        else
+        {
+            authentic = (boolean)(Crypto_EcdsaVerify(keyId, digest, Proof) == E_OK);
+        }
+    }
+    return authentic;
+}
+
+/**
+ * @brief Number of bytes of an address or length field of 0x34: the
+ *        format identifier carries the count in one nibble.
+ * @param[in] Nibble Format nibble.
+ * @return 1, 2 or 4 for the formats the stack accepts, else 0.
+ */
+static uint8 Dcm_formatBytes(uint8 Nibble)
+{
+    uint8 bytes = 0U;
+
+    if ((Nibble == 1U) || (Nibble == 2U) || (Nibble == 4U))
+    {
+        bytes = Nibble;
+    }
+    return bytes;
+}
+
+/**
+ * @brief Service 0x34: start a download into a range of memory.
+ * @return 0, 0x12, 0x13, 0x14, 0x31 or the code the callback returned.
+ */
+uint8 Dcm_DspRequestDownload(const uint8 * Request, uint32 RequestLength,
+                             uint8 * Response, uint32 * ResponseLength, uint32 ResponseCapacity)
+{
+    uint8 nrc = 0U;
+    const uint8 subFunction = (uint8)(Request[1] & 0x7FU);
+    const uint8 addressLength = Dcm_formatBytes((uint8)(Request[3] & 0x0FU));
+    const uint8 sizeLength = Dcm_formatBytes((uint8)(Request[3] >> 4));
+    uint8 index;
+
+    if (subFunction != 0U)
+    {
+        nrc = DCM_NRC_SUBFUNCTION_NOT_SUPPORTED;
+    }
+    else if (RequestLength < 4U)
+    {
+        nrc = DCM_NRC_INCORRECT_MESSAGE_LENGTH;
+    }
+    else if (Request[2] != 0U)
+    {
+        /* Compression and encryption of the data are not supported. */
+        nrc = DCM_NRC_REQUEST_OUT_OF_RANGE;
+    }
+    else if ((addressLength == 0U) || (sizeLength == 0U))
+    {
+        nrc = DCM_NRC_REQUEST_OUT_OF_RANGE;
+    }
+    else if (RequestLength != (uint32)(4U + addressLength + sizeLength))
+    {
+        nrc = DCM_NRC_INCORRECT_MESSAGE_LENGTH;
+    }
+    else if (ResponseCapacity < (uint32)(2U + 2U))
+    {
+        nrc = DCM_NRC_RESPONSE_TOO_LONG;
+    }
+    else
+    {
+        uint32 address = 0U;
+        uint32 size = 0U;
+
+        for (index = 0U; index < addressLength; index++)
+        {
+            address = (address << 8) | (uint32)Request[4U + index];
+        }
+        for (index = 0U; index < sizeLength; index++)
+        {
+            size = (size << 8) | (uint32)Request[4U + (uint32)addressLength + index];
+        }
+        if (size == 0U)
+        {
+            nrc = DCM_NRC_REQUEST_OUT_OF_RANGE;
+        }
+        else
+        {
+            nrc = Dcm_Cbk_RequestDownload(address, size);
+            if (nrc == 0U)
+            {
+                const uint8 blockLengthBytes = (uint8)((Dcm_DownloadMaxBlockSize > 0xFFU) ? 2U : 1U);
+
+                Dcm_DownloadActive = 1U;
+                Dcm_DownloadAddress = address;
+                Dcm_DownloadSize = size;
+                Dcm_DownloadTransferred = 0U;
+                Dcm_DownloadBlockCounter = 1U;
+                Response[0] = (uint8)(DCM_SID_REQUEST_DOWNLOAD + DCM_POSITIVE_OFFSET);
+                Response[1] = (uint8)(blockLengthBytes << 4);
+                for (index = 0U; index < blockLengthBytes; index++)
+                {
+                    Response[2U + index] = (uint8)(Dcm_DownloadMaxBlockSize >> (8U * (uint32)(blockLengthBytes - 1U - index)));
+                }
+                *ResponseLength = 2U + (uint32)blockLengthBytes;
+            }
+        }
+    }
+    return nrc;
+}
+
+/**
+ * @brief Service 0x36: write one block of the download.
+ * @return 0, 0x13, 0x24, 0x31, 0x33, 0x73 or the code the callback returned.
+ */
+uint8 Dcm_DspTransferData(const uint8 * Request, uint32 RequestLength,
+                          uint8 * Response, uint32 * ResponseLength, uint32 ResponseCapacity)
+{
+    uint8 nrc = 0U;
+    const uint8 proofLength = Dcm_DspDownloadProofLength(Dcm_DslConfig());
+    const uint8 counter = Request[1];
+
+    if (RequestLength < (uint32)(2U + proofLength + 1U))
+    {
+        nrc = DCM_NRC_INCORRECT_MESSAGE_LENGTH;
+    }
+    else if (Dcm_DownloadActive == 0U)
+    {
+        nrc = DCM_NRC_REQUEST_SEQUENCE_ERROR;
+    }
+    else
+    {
+        const uint32 dataLength = RequestLength - 2U - (uint32)proofLength;
+
+        if (counter != Dcm_DownloadBlockCounter)
+        {
+            nrc = DCM_NRC_WRONG_BLOCK_SEQUENCE_COUNTER;
+        }
+        else if (dataLength > Dcm_DownloadMaxBlockSize)
+        {
+            nrc = DCM_NRC_INCORRECT_MESSAGE_LENGTH;
+        }
+        else if (dataLength > (Dcm_DownloadSize - Dcm_DownloadTransferred))
+        {
+            nrc = DCM_NRC_REQUEST_OUT_OF_RANGE;
+        }
+        else if ((proofLength > 0U)
+                 && (Dcm_downloadBlockIsAuthentic(Dcm_DownloadAddress + Dcm_DownloadTransferred, counter, &Request[2],
+                                                  dataLength, &Request[2U + dataLength]) == STD_FALSE))
+        {
+            nrc = DCM_NRC_SECURITY_ACCESS_DENIED;
+        }
+        else if (ResponseCapacity < 2U)
+        {
+            nrc = DCM_NRC_RESPONSE_TOO_LONG;
+        }
+        else
+        {
+            nrc = Dcm_Cbk_TransferData(Dcm_DownloadAddress + Dcm_DownloadTransferred, &Request[2], dataLength);
+            if (nrc == 0U)
+            {
+                Dcm_DownloadTransferred += dataLength;
+                /* The counter wraps from 0xFF to 0x00. */
+                Dcm_DownloadBlockCounter++;
+                Response[0] = (uint8)(DCM_SID_TRANSFER_DATA + DCM_POSITIVE_OFFSET);
+                Response[1] = counter;
+                *ResponseLength = 2U;
+            }
+        }
+    }
+    return nrc;
+}
+
+/**
+ * @brief Service 0x37: finish the download.
+ * @return 0, 0x12, 0x13, 0x14, 0x24 or the code the callback returned.
+ */
+uint8 Dcm_DspRequestTransferExit(const uint8 * Request, uint32 RequestLength,
+                                 uint8 * Response, uint32 * ResponseLength, uint32 ResponseCapacity)
+{
+    uint8 nrc = 0U;
+    const uint8 subFunction = (uint8)(Request[1] & 0x7FU);
+
+    if (RequestLength < 2U)
+    {
+        nrc = DCM_NRC_INCORRECT_MESSAGE_LENGTH;
+    }
+    else if (subFunction != 0U)
+    {
+        nrc = DCM_NRC_SUBFUNCTION_NOT_SUPPORTED;
+    }
+    else if (RequestLength != 2U)
+    {
+        /* A transfer request parameter record is not supported. */
+        nrc = DCM_NRC_INCORRECT_MESSAGE_LENGTH;
+    }
+    else if (Dcm_DownloadActive == 0U)
+    {
+        nrc = DCM_NRC_REQUEST_SEQUENCE_ERROR;
+    }
+    else if (ResponseCapacity < 2U)
+    {
+        nrc = DCM_NRC_RESPONSE_TOO_LONG;
+    }
+    else
+    {
+        nrc = Dcm_Cbk_RequestTransferExit(Dcm_DownloadAddress, Dcm_DownloadTransferred, Dcm_DownloadSize);
+        if (nrc == 0U)
+        {
+            Dcm_DownloadActive = 0U;
+            Response[0] = (uint8)(DCM_SID_REQUEST_TRANSFER_EXIT + DCM_POSITIVE_OFFSET);
+            Response[1] = 0U;
+            *ResponseLength = 2U;
         }
     }
     return nrc;

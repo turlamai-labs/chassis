@@ -59,6 +59,12 @@ const Dcm_ConfigType * Dcm_DslConfig(void);
 void Dcm_DslRestartS3(void);
 
 /**
+ * @brief Switch the session and reset the security state and any download.
+ * @param[in] session The new diagnostic session.
+ */
+void Dcm_DslEnterSession(uint8 session);
+
+/**
  * @brief Execute a reset once the positive response has been transmitted.
  * @param[in] ResetType One of DCM_RESET_*.
  */
@@ -66,6 +72,23 @@ void Dcm_DslRequestReset(uint8 ResetType);
 
 /** Number of wrong keys since the last seed; written by the service layer. */
 extern uint8 Dcm_WrongKeys;
+
+/** 1 while a download is in progress: 0x34 was accepted and 0x37 is pending. */
+extern uint8 Dcm_DownloadActive;
+/** First address, announced size, bytes written so far and next block sequence counter of the download. */
+extern uint32 Dcm_DownloadAddress;
+extern uint32 Dcm_DownloadSize;
+extern uint32 Dcm_DownloadTransferred;
+extern uint8 Dcm_DownloadBlockCounter;
+/** Largest data part of one block the buffers can take. */
+extern uint16 Dcm_DownloadMaxBlockSize;
+
+/**
+ * @brief Bytes every block of a download carries after its data.
+ * @param[in] Config The configuration of the diagnostic manager.
+ * @return The length of the MAC or the signature, 0 when the blocks are not protected.
+ */
+uint8 Dcm_DspDownloadProofLength(const Dcm_ConfigType * Config);
 
 /** Level whose seed was requested last, 0 when none. */
 extern uint8 Dcm_SeedLevel;

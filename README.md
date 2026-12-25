@@ -12,7 +12,7 @@ This is proprietary software. All rights are reserved by Ren Ji (ren.ji). No lic
 | --- | --- |
 | `include/` | Public header of every module |
 | `src/core/` | Bus-independent services (Crc, Det, Dcm, Dem, Fee, NvM) |
-| `src/security/` | Security services: Crypto (key slots plus a pluggable engine; the host engine is a pure C reference) and SecOC (freshness counters, AES-CMAC, routed through PduR) and IdsM (rule tables with windows, events from CanIf, Dcm and SecOC) and FBL (signed image header, chunked SHA-256 and ECDSA P-256 verification, A/B slot fallback) now; secure flashing to come |
+| `src/security/` | Security services: Crypto (key slots plus a pluggable engine; the host engine is a pure C reference) and SecOC (freshness counters, AES-CMAC, routed through PduR) and IdsM (rule tables with windows, events from CanIf, Dcm and SecOC) and FBL (signed image header, chunked SHA-256 and ECDSA P-256 verification, A/B slot fallback) now; secure download with a CMAC or an ECDSA signature on every block now; 0x29, the 0x31 verification routines and the persisted anti-rollback counter to come |
 | `src/tp/` | Transport protocols (CanTp now, LinTp and J1939Tp to come) |
 | `src/bus/` | Bus interfaces: CanIf, PduR now; LinIf, EthIf, Com to come |
 | `src/net/`, `src/os/`, `src/boot/` | Ethernet, OS abstraction, bootloader (to come) |

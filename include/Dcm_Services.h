@@ -53,6 +53,18 @@ uint8 Dcm_DspRoutineControl(const uint8 * Request, uint32 RequestLength,
 uint8 Dcm_DspInputOutputControlByIdentifier(const uint8 * Request, uint32 RequestLength,
                                             uint8 * Response, uint32 * ResponseLength, uint32 ResponseCapacity);
 
+/** 0x34 RequestDownload. */
+uint8 Dcm_DspRequestDownload(const uint8 * Request, uint32 RequestLength,
+                              uint8 * Response, uint32 * ResponseLength, uint32 ResponseCapacity);
+
+/** 0x36 TransferData. */
+uint8 Dcm_DspTransferData(const uint8 * Request, uint32 RequestLength,
+                           uint8 * Response, uint32 * ResponseLength, uint32 ResponseCapacity);
+
+/** 0x37 RequestTransferExit. */
+uint8 Dcm_DspRequestTransferExit(const uint8 * Request, uint32 RequestLength,
+                                 uint8 * Response, uint32 * ResponseLength, uint32 ResponseCapacity);
+
 uint8 Dcm_DspTesterPresent(const uint8 * Request, uint32 RequestLength,
                            uint8 * Response, uint32 * ResponseLength, uint32 ResponseCapacity);
 

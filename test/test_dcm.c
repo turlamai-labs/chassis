@@ -29,6 +29,11 @@
 #include "Dem.h"
 #include "Dem_Cfg.h"
 #include "Det.h"
+#include "Fls.h"
+#include "Crypto.h"
+#include "Crypto_Sw.h"
+#include "Fbl.h"
+#include "Dcm_Internal.h"
 
 #define RX_PHYS          (0x7E1U)
 #define RX_FUNC          (0x7DFU)
@@ -241,13 +246,12 @@ TEST_CASE(unknown_service_is_rejected)
 
 TEST_CASE(service_in_wrong_session_is_rejected)
 {
-    const unsigned char programming[2] = {0x10U, 0x02U};
-    const unsigned char seed[2] = {0x27U, 0x01U};
-    const unsigned char expected[3] = {0x7FU, 0x27U, 0x7EU};
+    /* 0x34 is only available in the programming session. */
+    const unsigned char download[6] = {0x34U, 0x00U, 0x00U, 0x00U, 0x00U, 0x10U};
+    const unsigned char expected[3] = {0x7FU, 0x34U, 0x7EU};
 
     setup();
-    request(RX_PHYS, programming, 2U);
-    request(RX_PHYS, seed, 2U);
+    request(RX_PHYS, download, 6U);
     checkAnswer(expected, 3U);
 }
 
@@ -635,6 +639,425 @@ TEST_CASE(io_control_with_unknown_parameter_is_rejected)
     checkAnswer(expected, 3U);
 }
 
+/* ---- Secure download (0x34, 0x36, 0x37) ---- */
+
+/* Crypto slots of the test: the CMAC key of the blocks, the ECDSA pair of the image. */
+#define DL_KEY_CMAC                  (3U)
+#define DL_KEY_PUBLIC               (1U)
+#define DL_KEY_PRIVATE              (2U)
+/* The application slot of the boot loader: address 0 of the flash. */
+#define DL_ADDRESS                  (0U)
+/* A complete boot loader image: 64-byte header, 8-byte payload, 64-byte signature. */
+#define DL_PAYLOAD                   (8U)
+#define DL_LENGTH                   (FBL_HEADER_SIZE + DL_PAYLOAD + FBL_SIGNATURE_SIZE)
+/* Data bytes per block: a multiple of the page of the flash. */
+#define DL_BLOCK                    (8U)
+/* Largest data part of a block: the 128-byte physical receive buffer less counter and 8-byte MAC. */
+#define DL_MAX_BLOCK                (118U)
+
+static const unsigned char CmacKey[16] =
+{
+    0x00U, 0x01U, 0x02U, 0x03U, 0x04U, 0x05U, 0x06U, 0x07U, 0x08U, 0x09U, 0x0AU, 0x0BU, 0x0CU, 0x0DU, 0x0EU, 0x0FU
+};
+/* RFC 6979 A.2.5 key pair (the same bytes as test_crypto.c). */
+static const unsigned char EcdsaPublic[64] =
+{
+    0x60U, 0xFEU, 0xD4U, 0xBAU, 0x25U, 0x5AU, 0x9DU, 0x31U, 0xC9U, 0x61U, 0xEBU, 0x74U, 0xC6U, 0x35U, 0x6DU, 0x68U,
+    0xC0U, 0x49U, 0xB8U, 0x92U, 0x3BU, 0x61U, 0xFAU, 0x6CU, 0xE6U, 0x69U, 0x62U, 0x2EU, 0x60U, 0xF2U, 0x9FU, 0xB6U,
+    0x79U, 0x03U, 0xFEU, 0x10U, 0x08U, 0xB8U, 0xBCU, 0x99U, 0xA4U, 0x1AU, 0xE9U, 0xE9U, 0x56U, 0x28U, 0xBCU, 0x64U,
+    0xF2U, 0xF1U, 0xB2U, 0x0CU, 0x2DU, 0x7EU, 0x9FU, 0x51U, 0x77U, 0xA3U, 0xC2U, 0x94U, 0xD4U, 0x46U, 0x22U, 0x99U
+};
+static const unsigned char EcdsaPrivate[32] =
+{
+    0xC9U, 0xAFU, 0xA9U, 0xD8U, 0x45U, 0xBAU, 0x75U, 0x16U, 0x6BU, 0x5CU, 0x21U, 0x57U, 0x67U, 0xB1U, 0xD6U, 0x93U,
+    0x4EU, 0x50U, 0xC3U, 0xDBU, 0x36U, 0xE8U, 0x9BU, 0x12U, 0x7BU, 0x8AU, 0x62U, 0x2BU, 0x12U, 0x0FU, 0x67U, 0x21U
+};
+static const unsigned char Block[DL_BLOCK] = {1U, 2U, 3U, 4U, 5U, 6U, 7U, 8U};
+
+/* The boot loader configuration and the flash of test_fbl.c. */
+extern const Fbl_ConfigType Fbl_Configuration;
+extern const Fls_ConfigType Flash;
+
+/**
+ * @brief Bring the flash, the crypto service, the keys and the boot loader up.
+ */
+static void setupDownload(void)
+{
+    setup();
+    Dcm_Cbk_Stub_RefuseDownload(0);
+    Dcm_Cbk_Stub_RefuseTransfer(0);
+    Dcm_Cbk_Stub_RefuseExit(0);
+    CHECK(Fls_Init(&Flash) == E_OK);
+    CHECK(Crypto_Init(&Crypto_Sw_Engine) == E_OK);
+    CHECK(Crypto_KeyImport(DL_KEY_CMAC, CmacKey, 16U, (uint8)(CRYPTO_KEY_USAGE_MAC_GENERATE | CRYPTO_KEY_USAGE_MAC_VERIFY)) == E_OK);
+    CHECK(Crypto_KeyImport(DL_KEY_PUBLIC, EcdsaPublic, 64U, CRYPTO_KEY_USAGE_SIGNATURE_VERIFY) == E_OK);
+    CHECK(Crypto_KeyImport(DL_KEY_PRIVATE, EcdsaPrivate, 32U, CRYPTO_KEY_USAGE_SIGNATURE_GENERATE) == E_OK);
+    CHECK(Fbl_Init(&Fbl_Configuration) == E_OK);
+}
+
+/**
+ * @brief Hand one request to the service layer.
+ * @return The negative response code, 0 for a positive response.
+ */
+static uint8 dsp(const unsigned char * request, unsigned int length, unsigned char * response, uint32 * responseLength)
+{
+    return Dcm_DspProcessRequest(request, (uint32)length, STD_FALSE, response, responseLength, 64U);
+}
+
+/**
+ * @brief Programming session and security level 1.
+ */
+static void enterProgramming(void)
+{
+    static const unsigned char programming[2] = {0x10U, 0x02U};
+    static const unsigned char seed[2] = {0x27U, 0x01U};
+    static const unsigned char key[6] = {0x27U, 0x02U, 0xA5U, 0x5AU, 0xA5U, 0x5AU};
+    unsigned char response[64];
+    uint32 responseLength;
+
+    CHECK(dsp(programming, 2U, response, &responseLength) == 0U);
+    CHECK(dsp(seed, 2U, response, &responseLength) == 0U);
+    CHECK(dsp(key, 6U, response, &responseLength) == 0U);
+}
+
+/**
+ * @brief Send 0x34 for a range with four-byte address and size.
+ * @param[out] maxBlock Largest data part of a block the answer announced.
+ * @return The negative response code, 0 for a positive response.
+ */
+static uint8 requestDownload(uint32 address, uint32 size, unsigned char * maxBlock)
+{
+    unsigned char request[12] = {0x34U, 0x00U, 0x00U, 0x44U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U};
+    unsigned char response[64];
+    uint32 responseLength;
+    uint8 nrc;
+
+    request[4] = (unsigned char)(address >> 24);
+    request[5] = (unsigned char)(address >> 16);
+    request[6] = (unsigned char)(address >> 8);
+    request[7] = (unsigned char)address;
+    request[8] = (unsigned char)(size >> 24);
+    request[9] = (unsigned char)(size >> 16);
+    request[10] = (unsigned char)(size >> 8);
+    request[11] = (unsigned char)size;
+    nrc = dsp(request, 12U, response, &responseLength);
+    if (nrc == 0U)
+    {
+        CHECK(response[0] == 0x74U);
+        /* One byte carries the length: the high nibble of the format says so. */
+        CHECK(response[1] == 0x10U);
+        CHECK(responseLength == 3U);
+        *maxBlock = response[2];
+    }
+    return nrc;
+}
+
+/**
+ * @brief Append the proof of one block after its data: the truncated
+ *        AES-CMAC or the ECDSA signature of SHA-256(address, counter, data).
+ * @param[in,out] request The 0x36 request; the proof is appended.
+ * @param[in] dataLength Number of data bytes in the request.
+ * @param[in] corrupt Non-zero to flip the last byte of the proof.
+ * @return Number of proof bytes.
+ */
+static unsigned int protectBlock(unsigned char * request, unsigned int dataLength, int corrupt)
+{
+    unsigned char digest[CRYPTO_SHA256_DIGEST_SIZE];
+    unsigned char address[4];
+    const uint32 target = Dcm_DownloadAddress + Dcm_DownloadTransferred;
+    uint8 tagLength = 8U;
+    unsigned int proofLength;
+
+    address[0] = (unsigned char)(target >> 24);
+    address[1] = (unsigned char)(target >> 16);
+    address[2] = (unsigned char)(target >> 8);
+    address[3] = (unsigned char)target;
+    CHECK(Crypto_HashStart() == E_OK);
+    CHECK(Crypto_HashUpdate(address, 4U) == E_OK);
+    CHECK(Crypto_HashUpdate(&request[1], 1U) == E_OK);
+    CHECK(Crypto_HashUpdate(&request[2], (uint16)dataLength) == E_OK);
+    CHECK(Crypto_HashFinish(digest) == E_OK);
+    if (Dcm_DslConfig()->DcmDownloadProtection == DCM_DOWNLOAD_PROTECTION_CMAC)
+    {
+        CHECK(Crypto_AesCmac(DL_KEY_CMAC, digest, CRYPTO_SHA256_DIGEST_SIZE, &request[2U + dataLength], &tagLength,
+                             STD_TRUE) == E_OK);
+        proofLength = tagLength;
+    }
+    else
+    {
+        CHECK(Crypto_EcdsaSign(DL_KEY_PRIVATE, digest, &request[2U + dataLength]) == E_OK);
+        proofLength = FBL_SIGNATURE_SIZE;
+    }
+    if (corrupt != 0)
+    {
+        request[2U + dataLength + proofLength - 1U] ^= 0xFFU;
+    }
+    return proofLength;
+}
+
+/**
+ * @brief Send one 0x36 request.
+ * @param[in] counter Block sequence counter of the request.
+ * @param[in] data Block bytes.
+ * @param[in] length Number of bytes, 0 for a request without data.
+ * @param[in] corrupt Non-zero to flip the last byte of the proof.
+ * @return The negative response code, 0 for a positive response.
+ */
+static uint8 transferBlock(unsigned char counter, const unsigned char * data, unsigned int length, int corrupt)
+{
+    unsigned char request[DL_MAX_BLOCK + 64U];
+    unsigned char response[8];
+    uint32 responseLength;
+    unsigned int requestLength = 2U + length;
+
+    request[0] = 0x36U;
+    request[1] = counter;
+    if (length > 0U)
+    {
+        (void)memcpy(&request[2], data, length);
+        requestLength += protectBlock(request, length, corrupt);
+    }
+    return dsp(request, requestLength, response, &responseLength);
+}
+
+/**
+ * @brief Send 0x37.
+ * @return The negative response code, 0 for a positive response.
+ */
+static uint8 exitTransfer(void)
+{
+    static const unsigned char request[2] = {0x37U, 0x00U};
+    unsigned char response[8];
+    uint32 responseLength;
+
+    return dsp(request, 2U, response, &responseLength);
+}
+
+/**
+ * @brief Build a signed boot loader image: header, payload, signature.
+ * @param[out] image Buffer of DL_LENGTH bytes.
+ */
+static void buildImage(unsigned char * image)
+{
+    unsigned char digest[CRYPTO_SHA256_DIGEST_SIZE];
+    unsigned int index;
+
+    (void)memset(image, 0, DL_LENGTH);
+    (void)memcpy(image, "CHASIMG", 7U);
+    image[8] = 0x01U;                 /* Format version 1. */
+    image[10] = (unsigned char)FBL_HEADER_SIZE;
+    image[12] = (unsigned char)(FBL_HEADER_SIZE + DL_PAYLOAD); /* Length: header and payload. */
+    image[16] = 0x01U;                 /* Security version 1. */
+    image[20] = 0x01U;                 /* Complete. */
+    for (index = 0U; index < DL_PAYLOAD; index++)
+    {
+        image[FBL_HEADER_SIZE + index] = (unsigned char)(index + 1U);
+    }
+    CHECK(Crypto_Sha256(image, (uint16)(FBL_HEADER_SIZE + DL_PAYLOAD), digest) == E_OK);
+    CHECK(Crypto_EcdsaSign(DL_KEY_PRIVATE, digest, &image[FBL_HEADER_SIZE + DL_PAYLOAD]) == E_OK);
+}
+
+TEST_CASE(download_writes_a_signed_image_that_secure_boot_accepts)
+{
+    unsigned char image[DL_LENGTH];
+    unsigned char maxBlock = 0U;
+    unsigned int offset;
+    unsigned char counter = 1U;
+
+    setupDownload();
+    buildImage(image);
+    enterProgramming();
+    CHECK(requestDownload(DL_ADDRESS, DL_LENGTH, &maxBlock) == 0U);
+    CHECK(maxBlock == DL_MAX_BLOCK);
+    CHECK(Dcm_DownloadMaxBlockSize == DL_MAX_BLOCK);
+    for (offset = 0U; offset < DL_LENGTH; offset += DL_BLOCK)
+    {
+        CHECK(transferBlock(counter, &image[offset], DL_BLOCK, 0) == 0U);
+        counter++;
+    }
+    CHECK(Dcm_DownloadTransferred == DL_LENGTH);
+    CHECK(Dcm_Cbk_Stub_DownloadWritten() == DL_LENGTH);
+    CHECK(exitTransfer() == 0U);
+    CHECK(Dcm_DownloadActive == 0U);
+    /* The image went through the diagnostic stack and the boot loader accepts it. */
+    CHECK(Fbl_VerifyImage(0U) == E_OK);
+}
+
+TEST_CASE(download_refuses_a_block_with_a_wrong_mac_and_tolerates_a_retry)
+{
+    unsigned char maxBlock;
+
+    setupDownload();
+    enterProgramming();
+    CHECK(requestDownload(DL_ADDRESS, 2U * DL_BLOCK, &maxBlock) == 0U);
+    CHECK(transferBlock(1U, Block, DL_BLOCK, 1) == DCM_NRC_SECURITY_ACCESS_DENIED);
+    CHECK(Dcm_DownloadTransferred == 0U);
+    CHECK(Dcm_Cbk_Stub_DownloadWritten() == 0U);
+    /* The tester repeats the block with its proof intact. */
+    CHECK(transferBlock(1U, Block, DL_BLOCK, 0) == 0U);
+    CHECK(transferBlock(2U, Block, DL_BLOCK, 0) == 0U);
+    /* A block that was already written is a replay: the counter moved on. */
+    CHECK(transferBlock(2U, Block, DL_BLOCK, 0) == DCM_NRC_WRONG_BLOCK_SEQUENCE_COUNTER);
+    CHECK(Dcm_Cbk_Stub_DownloadWritten() == (2U * DL_BLOCK));
+}
+
+TEST_CASE(download_blocks_follow_the_sequence)
+{
+    unsigned char maxBlock;
+
+    setupDownload();
+    enterProgramming();
+    CHECK(transferBlock(1U, Block, DL_BLOCK, 0) == DCM_NRC_REQUEST_SEQUENCE_ERROR);
+    CHECK(exitTransfer() == DCM_NRC_REQUEST_SEQUENCE_ERROR);
+    CHECK(requestDownload(DL_ADDRESS, DL_BLOCK, &maxBlock) == 0U);
+    CHECK(transferBlock(5U, Block, DL_BLOCK, 0) == DCM_NRC_WRONG_BLOCK_SEQUENCE_COUNTER);
+    CHECK(transferBlock(1U, Block, DL_BLOCK, 0) == 0U);
+    /* More data than announced, and a block without data. */
+    CHECK(transferBlock(2U, Block, DL_BLOCK, 0) == DCM_NRC_REQUEST_OUT_OF_RANGE);
+    CHECK(transferBlock(2U, Block, 0U, 0) == DCM_NRC_INCORRECT_MESSAGE_LENGTH);
+    /* A larger range takes the blocks in order. */
+    CHECK(requestDownload(DL_ADDRESS, 64U, &maxBlock) == 0U);
+    CHECK(transferBlock(1U, Block, DL_BLOCK, 0) == 0U);
+    CHECK(transferBlock(2U, Block, DL_BLOCK, 0) == 0U);
+    CHECK(transferBlock(3U, Block, DL_BLOCK, 0) == 0U);
+    CHECK(Dcm_DownloadTransferred == (3U * DL_BLOCK));
+}
+
+TEST_CASE(transfer_exit_requires_every_announced_byte)
+{
+    unsigned char maxBlock;
+
+    setupDownload();
+    enterProgramming();
+    CHECK(requestDownload(DL_ADDRESS, 2U * DL_BLOCK, &maxBlock) == 0U);
+    CHECK(transferBlock(1U, Block, DL_BLOCK, 0) == 0U);
+    CHECK(exitTransfer() == DCM_NRC_REQUEST_SEQUENCE_ERROR);
+    /* The download stays open: the next block continues it. */
+    CHECK(transferBlock(2U, Block, DL_BLOCK, 0) == 0U);
+    Dcm_Cbk_Stub_RefuseExit(1);
+    CHECK(exitTransfer() == DCM_NRC_GENERAL_PROGRAMMING_FAILURE);
+    Dcm_Cbk_Stub_RefuseExit(0);
+    CHECK(exitTransfer() == 0U);
+    /* Once the download ended, nothing continues it. */
+    CHECK(transferBlock(3U, Block, DL_BLOCK, 0) == DCM_NRC_REQUEST_SEQUENCE_ERROR);
+    CHECK(exitTransfer() == DCM_NRC_REQUEST_SEQUENCE_ERROR);
+}
+
+TEST_CASE(request_download_rejects_what_it_can_not_do)
+{
+    static const unsigned char programming[2] = {0x10U, 0x02U};
+    unsigned char request[12] = {0x34U, 0x00U, 0x00U, 0x44U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 16U};
+    unsigned char response[64];
+    unsigned char maxBlock;
+    uint32 responseLength;
+
+    setupDownload();
+    /* Only the programming session has the service. */
+    CHECK(dsp(request, 12U, response, &responseLength) == DCM_NRC_SERVICE_NOT_SUPPORTED_IN_SESSION);
+    CHECK(dsp(programming, 2U, response, &responseLength) == 0U);
+    /* Programming session without the key. */
+    CHECK(dsp(request, 12U, response, &responseLength) == DCM_NRC_SECURITY_ACCESS_DENIED);
+    enterProgramming();
+    /* Compressed data is not supported. */
+    request[2] = 0x01U;
+    CHECK(dsp(request, 12U, response, &responseLength) == DCM_NRC_REQUEST_OUT_OF_RANGE);
+    request[2] = 0x00U;
+    /* Three-byte fields are not supported. */
+    request[3] = 0x33U;
+    CHECK(dsp(request, 12U, response, &responseLength) == DCM_NRC_REQUEST_OUT_OF_RANGE);
+    request[3] = 0x44U;
+    /* The length does not match the formats. */
+    CHECK(dsp(request, 11U, response, &responseLength) == DCM_NRC_INCORRECT_MESSAGE_LENGTH);
+    /* Zero size. */
+    request[11] = 0U;
+    CHECK(dsp(request, 12U, response, &responseLength) == DCM_NRC_REQUEST_OUT_OF_RANGE);
+    /* Beyond the flash: the stub checks the range. */
+    request[5] = 0xF0U;
+    request[11] = 16U;
+    CHECK(dsp(request, 12U, response, &responseLength) == DCM_NRC_REQUEST_OUT_OF_RANGE);
+    request[5] = 0U;
+    /* The project can refuse the range. */
+    Dcm_Cbk_Stub_RefuseDownload(1);
+    CHECK(dsp(request, 12U, response, &responseLength) == DCM_NRC_GENERAL_PROGRAMMING_FAILURE);
+    Dcm_Cbk_Stub_RefuseDownload(0);
+    /* Sub-function 1 is not defined. */
+    request[1] = 0x01U;
+    CHECK(dsp(request, 12U, response, &responseLength) == DCM_NRC_SUBFUNCTION_NOT_SUPPORTED);
+    request[1] = 0x00U;
+    /* A short request. */
+    CHECK(dsp(request, 3U, response, &responseLength) == DCM_NRC_INCORRECT_MESSAGE_LENGTH);
+    /* The same range is accepted once everything is right. */
+    CHECK(requestDownload(DL_ADDRESS, 16U, &maxBlock) == 0U);
+    /* A write the project refuses. */
+    Dcm_Cbk_Stub_RefuseTransfer(1);
+    CHECK(transferBlock(1U, Block, DL_BLOCK, 0) == DCM_NRC_GENERAL_PROGRAMMING_FAILURE);
+    Dcm_Cbk_Stub_RefuseTransfer(0);
+    CHECK(Dcm_DownloadTransferred == 0U);
+    CHECK(transferBlock(1U, Block, DL_BLOCK, 0) == 0U);
+}
+
+TEST_CASE(session_change_aborts_the_download)
+{
+    static const unsigned char defaultSession[2] = {0x10U, 0x01U};
+    unsigned char response[64];
+    unsigned char maxBlock;
+    uint32 responseLength;
+
+    setupDownload();
+    enterProgramming();
+    CHECK(requestDownload(DL_ADDRESS, DL_BLOCK, &maxBlock) == 0U);
+    CHECK(dsp(defaultSession, 2U, response, &responseLength) == 0U);
+    CHECK(Dcm_DownloadActive == 0U);
+    enterProgramming();
+    CHECK(transferBlock(1U, Block, DL_BLOCK, 0) == DCM_NRC_REQUEST_SEQUENCE_ERROR);
+}
+
+TEST_CASE(signature_protected_download_verifies_every_block)
+{
+    Dcm_ConfigType config = Dcm_Configuration;
+    unsigned char maxBlock;
+
+    config.DcmDownloadProtection = DCM_DOWNLOAD_PROTECTION_SIGNATURE;
+    config.DcmDownloadKeyId = DL_KEY_PUBLIC;
+    setupDownload();
+    Dcm_Init(&config);
+    enterProgramming();
+    CHECK(requestDownload(DL_ADDRESS, 2U * DL_BLOCK, &maxBlock) == 0U);
+    /* The proof grew from 8 to 64 bytes. */
+    CHECK(Dcm_DownloadMaxBlockSize == 62U);
+    CHECK(transferBlock(1U, Block, DL_BLOCK, 0) == 0U);
+    CHECK(transferBlock(2U, Block, DL_BLOCK, 1) == DCM_NRC_SECURITY_ACCESS_DENIED);
+    CHECK(Dcm_Cbk_Stub_DownloadWritten() == DL_BLOCK);
+    CHECK(transferBlock(2U, Block, DL_BLOCK, 0) == 0U);
+    CHECK(exitTransfer() == 0U);
+}
+
+TEST_CASE(download_protection_is_checked_at_init)
+{
+    Dcm_ConfigType config = Dcm_Configuration;
+    Det_ErrorType error;
+
+    /* A CMAC needs a length. */
+    config.DcmDownloadMacLength = 0U;
+    Det_Clear();
+    Dcm_Init(&config);
+    CHECK(Det_GetLastError(&error) == E_OK);
+    CHECK(error.ErrorId == DCM_E_INIT_FAILED);
+    /* A protected download needs a key slot. */
+    config = Dcm_Configuration;
+    config.DcmDownloadKeyId = 0U;
+    Dcm_Init(&config);
+    CHECK(Det_GetLastError(&error) == E_OK);
+    CHECK(error.ErrorId == DCM_E_INIT_FAILED);
+    /* Without protection the key slot is not needed. */
+    config.DcmDownloadProtection = DCM_DOWNLOAD_PROTECTION_NONE;
+    config.DcmDownloadMacLength = 0U;
+    Det_Clear();
+    Dcm_Init(&config);
+    CHECK(Det_GetLastError(&error) == E_OK);
+    CHECK(error.Valid == STD_FALSE);
+}
+
 TEST_LIST(Dcm,
     TEST_ENTRY(service_before_init_reports_uninit),
     TEST_ENTRY(buffer_busy_during_reception),
@@ -671,5 +1094,13 @@ TEST_LIST(Dcm,
     TEST_ENTRY(routine_control_returns_results),
     TEST_ENTRY(routine_control_of_unknown_routine_is_rejected),
     TEST_ENTRY(io_control_calls_callback),
-    TEST_ENTRY(io_control_with_unknown_parameter_is_rejected)
+    TEST_ENTRY(io_control_with_unknown_parameter_is_rejected),
+    TEST_ENTRY(download_writes_a_signed_image_that_secure_boot_accepts),
+    TEST_ENTRY(download_refuses_a_block_with_a_wrong_mac_and_tolerates_a_retry),
+    TEST_ENTRY(download_blocks_follow_the_sequence),
+    TEST_ENTRY(transfer_exit_requires_every_announced_byte),
+    TEST_ENTRY(request_download_rejects_what_it_can_not_do),
+    TEST_ENTRY(session_change_aborts_the_download),
+    TEST_ENTRY(signature_protected_download_verifies_every_block),
+    TEST_ENTRY(download_protection_is_checked_at_init)
 );
