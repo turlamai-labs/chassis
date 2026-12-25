@@ -198,6 +198,24 @@ FBL 是独立的应用，复用本仓的 Can、CanIf、PduR、CanTp、Fls、Crc�
 主机测试 `test/test_stbm.c`（10 个用例）在主测试程序里，用两个主机计数器覆盖三个时间基。
 
 
+## 网络管理（CanNm）
+
+`CanNm`（`src/bus/CanNm/CanNm.c`，按 AUTOSAR SWS NM 的 CanNm 子集）协调一条 CAN 总线上各节点的唤醒与休眠：需要总线的节点周期发送 NM 报文（控制位向量 CBV、源节点标识、可选的用户数据）宣告自己，所有节点监听别人的 NM 报文。NM 报文经 `PduR` 走 `CanIf`（`PduR_CanNmTransmit`，接收与确认分别回到 `CanNm_RxIndication`、`CanNm_TxConfirmation`）。
+
+每个通道（一条总线）一台状态机，定时器都以 `CanNm_MainFunction` 的调用次数计：
+
+- **BUS_SLEEP**：总线休眠，通信模式为总线休眠。`CanNm_NetworkRequest`（请求通信）或 `CanNm_PassiveStartUp`（被动唤醒，像加入一个已在运行的网络）进入 REPEAT_MESSAGE，上层收到网络启动通知（`CanNmNetworkStartIndication`）；`NetworkRequest` 还按配置先发若干个 `CanNmImmediateNmTransmissions`、间隔 `CanNmImmediateNmCycleTime` 的立即 NM 报文。
+- **REPEAT_MESSAGE**：持续 `CanNmRepeatMessageTime`，报文周期 `CanNmMsgCycleTime`，CBV 带“重复报文请求”位；时间到进入 NETWORK_MESSAGE 并通知 `CanNmNetworkMode`。
+- **NETWORK_MESSAGE**：总线清醒。被请求的节点继续按周期发 NM 报文（CBV 不再带请求位）；`CanNm_NetworkRelease` 后节点不再发报文，但留在本状态监听。收到 NM 报文或自己的 NM 报文被确认都会重启 NM 超时（`CanNmTimeoutTime`）。收到带“重复报文请求”位的报文（或调用 `CanNm_RepeatMessageRequest`）回到 REPEAT_MESSAGE，用于新节点加入时让所有节点重新宣告。
+- **WAIT_BUS_SLEEP**：NM 超时到期（总线上再没有 NM 报文，`Det` 报告 `CANNM_E_NETWORK_TIMEOUT`）进入；等待 `CanNmWaitBusSleepTime`，期间收到的 NM 报文重启等待时间（总线还醒着就继续等）；被请求的节点在此状态收到报文则直接回到 REPEAT_MESSAGE。时间到进入 BUS_SLEEP 并通知 `CanNmBusSleepMode`。
+
+服务：`CanNm_GetState` 读状态与通信模式；`CanNm_SetUserData`/`CanNm_GetUserData` 读写随 NM 报文走的用户数据（0～6 字节，按通道配置）；`CanNm_GetNodeIdentifier`/`CanNm_GetLocalNodeIdentifier` 读最近收到的与本节点的源节点标识；`CanNm_GetPduData` 读当前要发的 NM 报文，`CanNm_Transmit` 把它拷进路由给的缓冲区。总线休眠时收到 NM 报文报告 `CANNM_E_NET_START_IND`，由上层决定是否唤醒。
+
+配置：`CanNm_ConfigType` 列出通道表，`CanNm_Cfg.h` 是预处理器上限与开发错误开关。`CanNm_Init` 逐条检查：通道标识等于下标、用户数据长度不超过 6、四个定时器都不为零、有立即报文时立即周期不为零；不合法报告 `CANNM_E_INIT_FAILED` 并保持未初始化。`test/config/CanNm_Cfg.*` 是手写样板，casting 的 CanNm 表另立。本模块是纯 NM 协议，不做 ComM 式的通道用户计数，上层直接调用请求与释放。
+
+主机测试 `test/test_cannm.c`（16 个用例）在主测试程序里，用测试自定义的 CanIf/PduR 表驱动真实的 `CanIf`、`PduR` 和主机 CAN 驱动。
+
+
 ## 配置工具
 
 `casting` 读取一份文本形式的 ECU 配置，校验后生成每个模块的 `<Module>_Cfg.h` 和 `<Module>_Cfg.c`。配置的参数名、类型和取值范围由本仓各模块头文件中的说明约定，`casting` 的模式定义与之对应。两个仓库版本对应关系记录在各自的 CHANGELOG 里。
