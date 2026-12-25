@@ -2,7 +2,7 @@
 
 Private, proprietary automotive base software stack in C: CAN, LIN and Ethernet communication, diagnostics (UDS, DoIP), NvM, and a flash bootloader. Organized in the AUTOSAR layers and naming so that it can replace a commercial AUTOSAR stack module by module, without depending on an AUTOSAR tool chain.
 
-**Status: stage 1 (Crc, Det, Can, CanIf, PduR, CanTp, Dcm server, Dem, Fls, Fee, NvM, Crypto, SecOC, IdsM, FBL secure boot, the Bridge link to the SoC, the Os schedule tables, Com, Eth, EthIf, TcpIp, SoAd, DoIP server with host tests; the rest to come).** Nothing in here is production ready yet. See `docs/roadmap.md`.
+**Status: stage 1 (Crc, Det, Can, CanIf, PduR, CanTp, Dcm server, Dem, Fls, Fee, NvM, Crypto, SecOC, IdsM, FBL secure boot, the Bridge link to the SoC, the Os schedule tables, StbM, Com, Eth, EthIf, TcpIp, SoAd, DoIP server with host tests; the rest to come).** Nothing in here is production ready yet. See `docs/roadmap.md`.
 This is proprietary software. All rights are reserved by Ren Ji (ren.ji). No licence is granted by access to this repository; see `LICENSE.txt`.
 
 ## Layout
@@ -10,7 +10,7 @@ This is proprietary software. All rights are reserved by Ren Ji (ren.ji). No lic
 | Path | Content |
 | --- | --- |
 | `include/` | Public header of every module |
-| `src/core/` | Bus-independent services (Crc, Det, Dcm, Dem, Fee, NvM) |
+| `src/core/` | Bus-independent services (Crc, Det, Dcm, Dem, Fee, NvM, StbM: synchronized time bases over the counters of the project with rate correction, jumps and sync timeouts) |
 | `src/security/` | Security services: Crypto (key slots plus a pluggable engine; the host engine is a pure C reference) and SecOC (freshness counters, AES-CMAC, routed through PduR), SecCert (160-byte certificates signed by a trust anchor) and IdsM (rule tables with windows, events from CanIf, Dcm and SecOC) and FBL (signed image header, chunked SHA-256 and ECDSA P-256 verification, A/B slot fallback) now; secure download with a CMAC or an ECDSA signature on every block, the memory check routine that verifies the download and raises the persisted anti-rollback counter, and 0x29 authentication with compact SecCert certificates and a signed challenge, and the asymmetric 0x27 (0x07/0x08: certificate and proof of ownership in one round trip) now |
 | `src/tp/` | Transport protocols (CanTp, Bridge; LinTp and J1939Tp to come) |
 | `src/bus/` | Bus interfaces: CanIf, PduR, EthIf (controller modes, transmit buffers with VLAN tagging, receive dispatch by EtherType; Eth driver interface with a host reference driver), TcpIp (socket abstraction over a pluggable engine, loopback engine of the host) and SoAd (socket connection groups) now, `src/net/DoIP` the DoIP server (ISO 13400-2: routing activation, diagnostic messages to Dcm over PduR, alive check); Com (signal packing per the DBC numbering, update bits, transmit modes with repetitions and minimum delay, receive timeouts with invalidation values); LinIf to come || `ports/host/` | Reference host ports for unit tests and simulation (`Can_Host.c`, a software CAN controller; `Fls_Host.c`, a byte array that clears bits on programming; `Crypto_Sw.c`, the software crypto engine; `Bridge_Udp.c`, the UDP link to the SoC) |
