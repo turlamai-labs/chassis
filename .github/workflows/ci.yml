@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build-and-test:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64]
     steps:
       - uses: actions/checkout@v4
       - name: Configure
@@ -21,7 +21,7 @@ jobs:
         run: ctest --test-dir build --output-on-failure
 
   build-with-clang:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64]
     steps:
       - uses: actions/checkout@v4
       - name: Configure
@@ -32,12 +32,9 @@ jobs:
         run: ctest --test-dir build --output-on-failure
 
   comment-standard:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64]
     steps:
       - uses: actions/checkout@v4
-      - uses: Bogdanp/setup-racket@v1.16
-        with:
-          version: 'stable'
       - name: Check file headers and comments
         run: racket tools/check-headers.rkt .
 
@@ -45,7 +42,7 @@ jobs:
   # by the main branch of casting, so that a change on either side that
   # breaks the agreement between the two repositories is caught here.
   joint-build:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64]
     steps:
       - uses: actions/checkout@v4
       - name: Check out casting
@@ -56,10 +53,6 @@ jobs:
           token: ${{ secrets.CROSS_REPO_READ_TOKEN || github.token }}
           path: casting
           persist-credentials: false
-      - uses: Bogdanp/setup-racket@v1.16
-        with:
-          version: 'stable'
-      # casting needs these packages; keel is pinned as in the CI of casting.
       - name: Install the packages of casting
         run: |
           raco pkg install --auto --no-docs https://github.com/turlamai/keel.git#09c6f93aead2faaed75cc143ed05ffe243bd0404
